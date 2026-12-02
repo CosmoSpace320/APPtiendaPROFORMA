@@ -41,12 +41,13 @@
         "torre": "parts/cooler_torre.glb",
         "liquida": {
           "file": "parts/cooler_liquida.glb",
-          "scale": [1, 1, 1],
+          "scale": [0.84, 0.84, 0.84],
+          "offset": [0, 0.01, 0],
           "caseProfiles": {
-            "default": { "scale": [1, 1, 1] },
-            "negro": { "scale": [1, 1, 1] },
-            "gamer_vidrio": { "scale": [0.7, 0.95, 1] },
-            "gamer_vidrio_v2": { "scale": [1, 1, 1] }
+            "default": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0] },
+            "negro": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0] },
+            "gamer_vidrio": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0] },
+            "gamer_vidrio_v2": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0] }
           }
         }
       },
@@ -58,34 +59,34 @@
         "default": {
           "file": "parts/gpu.glb",
           "rotation": [0, 0, -1.57079632679],
-          "offset": [-0.095, -0.08, 0.012],
+          "offset": [-0.095, -0.08, 0.004],
           "caseProfiles": {
-            "default": { "offset": [-0.095, -0.08, 0.012] },
-            "negro": { "offset": [-0.095, -0.08, 0.012] },
+            "default": { "offset": [-0.095, -0.08, 0.004] },
+            "negro": { "offset": [-0.095, -0.08, 0.004] },
             "gamer_vidrio": { "offset": [-0.03, -0.04, 0.027], "scale": [1, 0.75, 1] },
-            "gamer_vidrio_v2": { "offset": [-0.095, -0.08, 0.012] }
+            "gamer_vidrio_v2": { "offset": [-0.095, -0.08, 0.004] }
           }
         },
         "3fan": {
           "file": "parts/gpu.glb",
           "rotation": [0, 0, -1.57079632679],
-          "offset": [-0.095, -0.08, 0.012],
+          "offset": [-0.095, -0.08, 0.004],
           "caseProfiles": {
-            "default": { "offset": [-0.095, -0.08, 0.012] },
-            "negro": { "offset": [-0.095, -0.08, 0.012] },
+            "default": { "offset": [-0.095, -0.08, 0.004] },
+            "negro": { "offset": [-0.095, -0.08, 0.004] },
             "gamer_vidrio": { "offset": [-0.03, -0.04, 0.027], "scale": [1, 0.75, 1] },
-            "gamer_vidrio_v2": { "offset": [-0.095, -0.08, 0.012] }
+            "gamer_vidrio_v2": { "offset": [-0.095, -0.08, 0.004] }
           }
         },
         "2fan": {
           "file": "parts/gpu_compacta.glb",
           "rotation": [0, 0, -1.57079632679],
-          "offset": [-0.06, -0.08, 0.012],
+          "offset": [-0.06, -0.08, 0.004],
           "caseProfiles": {
-            "default": { "offset": [-0.06, -0.08, 0.012] },
-            "negro": { "offset": [-0.06, -0.08, 0.012] },
+            "default": { "offset": [-0.06, -0.08, 0.004] },
+            "negro": { "offset": [-0.06, -0.08, 0.004] },
             "gamer_vidrio": { "offset": [-0.03, -0.04, 0.027] },
-            "gamer_vidrio_v2": { "offset": [-0.06, -0.08, 0.012] }
+            "gamer_vidrio_v2": { "offset": [-0.06, -0.08, 0.004] }
           }
         }
       }
@@ -101,10 +102,26 @@
       "anchor": "slot_ssd_sata",
       "variants": {
         "default": {
-          "file": "parts/ssd_sata.glb"
+          "file": "parts/ssd_sata.glb",
+          "rotation": [1.57079632679, 0, 0],
+          "scale": [0.72, 0.72, 0.72],
+          "caseProfiles": {
+            "default": { "scale": [0.72, 0.72, 0.72] },
+            "negro": { "scale": [0.72, 0.72, 0.72] },
+            "gamer_vidrio": { "scale": [0.7, 0.7, 0.7] },
+            "gamer_vidrio_v2": { "scale": [0.72, 0.72, 0.72] }
+          }
         },
         "sata": {
-          "file": "parts/ssd_sata.glb"
+          "file": "parts/ssd_sata.glb",
+          "rotation": [1.57079632679, 0, 0],
+          "scale": [0.72, 0.72, 0.72],
+          "caseProfiles": {
+            "default": { "scale": [0.72, 0.72, 0.72] },
+            "negro": { "scale": [0.72, 0.72, 0.72] },
+            "gamer_vidrio": { "scale": [0.7, 0.7, 0.7] },
+            "gamer_vidrio_v2": { "scale": [0.72, 0.72, 0.72] }
+          }
         }
       },
       "notas_sata": "SSD 2.5 SATA montado en la bahía inferior/lateral, separado del ancla M.2 slot_ssd"
@@ -121,18 +138,18 @@
           "file": "parts/ram.glb",
           "rotation": [0, 0, 0],
           "scale": [1, 1, 1],
-          "offset": [0, 0, 0.012],
+          "offset": [0, 0, 0.002],
           "caseProfiles": {
-            "gamer_vidrio": { "offset": [0, -0.065, 0.012] }
+            "gamer_vidrio": { "offset": [0, -0.065, 0.002] }
           }
         },
         "rgb": {
           "file": "parts/ram_rgb.glb",
-          "rotation": [0, 0, 0],
+          "rotation": [0, 3.1416, 0],
           "scale": [1, 1, 1],
-          "offset": [0, 0, 0.012],
+          "offset": [0, 0, 0.032],
           "caseProfiles": {
-            "gamer_vidrio": { "offset": [0, -0.065, 0.012] }
+            "gamer_vidrio": { "offset": [0, -0.065, 0.032] }
           }
         }
       },

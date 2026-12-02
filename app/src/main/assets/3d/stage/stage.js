@@ -530,7 +530,7 @@ async function setCase(variant = null) {
       const position = slotPositionInRoot(nextRoot, mountSlot, anchorIndex);
       if (position) {
         if (mountSlot === 'ssd' && anchorIndex > 0) position.x += 0.075;
-        if (mountSlot === 'ssd_sata' && anchorIndex > 0) position.z += 0.075;
+        if (mountSlot === 'ssd_sata' && anchorIndex > 0) position.y -= 0.055;
         part.userData.anchorIndex = anchorIndex;
         placePart(part, mountSlot, part.userData.variant || 'default', position);
       } else {
@@ -607,10 +607,10 @@ function emitPartMounted(part, slot, path) {
   });
 }
 
-function mountPart(part, slot, path) {
+function mountPart(part, slot, path, revision = slotRevisions.get(slot)) {
   caseRoot.add(part);
   forceRenderFrames(() => {
-    if (part.parent !== caseRoot) return;
+    if (part.parent !== caseRoot || revision !== slotRevisions.get(slot)) return;
     emitPartMounted(part, slot, path);
     confirmPartMounted(slot);
   });
@@ -624,14 +624,7 @@ function confirmPartMounted(slot) {
   requestRender();
 }
 
-function clearSlot(slot, keepGhost = false) {
-  const revision = (slotRevisions.get(slot) || 0) + 1;
-  slotRevisions.set(slot, revision);
-  if (!keepGhost) {
-    ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
-    removeGhost(slot);
-  }
-
+function removeInstalledParts(slot) {
   const names = slot === 'ram'
     ? ['part_ram_1', 'part_ram_2', 'part_ram_3', 'part_ram_4']
     : slot === 'ssd'
@@ -644,6 +637,17 @@ function clearSlot(slot, keepGhost = false) {
       disposeOwnedPartMaterials(installed);
     }
   });
+}
+
+function clearSlot(slot, keepGhost = false, keepInstalled = false) {
+  const revision = (slotRevisions.get(slot) || 0) + 1;
+  slotRevisions.set(slot, revision);
+  if (!keepGhost) {
+    ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
+    removeGhost(slot);
+  }
+
+  if (!keepInstalled) removeInstalledParts(slot);
   if (selectedSlot === slot) removeOutline();
   requestRender();
   return revision;
@@ -703,7 +707,7 @@ async function setPart(slot, variant) {
   }
 
   const wasSelected = selectedSlot === slot;
-  const revision = clearSlot(slot, variant != null);
+  const revision = clearSlot(slot, variant != null, variant != null);
   if (variant == null) {
     pendingPartSlots.delete(slot);
     if (requiredGhostSlots.has(slot)) {
@@ -717,13 +721,15 @@ async function setPart(slot, variant) {
   const loaded = await loadSlotTemplate(slot, variant, revision);
   if (revision !== slotRevisions.get(slot)) return;
   if (!loaded) {
-    addRequiredGhost(slot);
+    pendingPartSlots.delete(slot);
+    if (!caseRoot.getObjectByName(`part_${slot}`)) addRequiredGhost(slot);
     return;
   }
   const position = slotPosition(slot);
   if (!position) {
+    pendingPartSlots.delete(slot);
     emitPartError(slot, loaded.path, `No se encontró el ancla para ${slot}.`);
-    addRequiredGhost(slot);
+    if (!caseRoot.getObjectByName(`part_${slot}`)) addRequiredGhost(slot);
     return;
   }
   const part = SkeletonUtils.clone(loaded.template);
@@ -734,7 +740,8 @@ async function setPart(slot, variant) {
   placePart(part, slot, loaded.variant, position);
   if (slot === 'ram' && loaded.variant === 'rgb') configureRgbRam(part);
   configureSolidPart(part, slot);
-  mountPart(part, slot, loaded.path);
+  removeInstalledParts(slot);
+  mountPart(part, slot, loaded.path, revision);
   if (wasSelected) addOutline(part);
 }
 
@@ -762,6 +769,14 @@ async function setRamVariants(variants) {
     if (!position) {
       emitPartError('ram', entry.path, `No se encontró el ancla slot_ram_${index + 1}.`);
       return;
+    }
+    if (index > 0) {
+      const firstPosition = slotPosition('ram', 0);
+      if (firstPosition) {
+        const distance = position.x - firstPosition.x;
+        const spacing = Math.min(Math.abs(distance), 0.01);
+        position.x = firstPosition.x + Math.sign(distance) * spacing;
+      }
     }
     const module = SkeletonUtils.clone(entry.template);
     module.name = `part_ram_${index + 1}`;
@@ -823,7 +838,7 @@ async function setStorageVariants(variants) {
       return;
     }
     if (anchorIndex > 0) {
-      if (entry.mountSlot === 'ssd_sata') position.z += 0.075;
+      if (entry.mountSlot === 'ssd_sata') position.y -= 0.055;
       else position.x += 0.075;
     }
     const drive = SkeletonUtils.clone(entry.template);
@@ -837,7 +852,7 @@ async function setStorageVariants(variants) {
     drive.userData.path = entry.path;
     placePart(drive, entry.mountSlot, entry.variant, position);
     configureSolidPart(drive, 'ssd');
-    mountPart(drive, 'ssd', entry.path);
+    mountPart(drive, 'ssd', entry.path, revision);
     mountedCount += 1;
   });
   if (mountedCount === 0) {

@@ -480,7 +480,9 @@ class BuildPcActivity : AppCompatActivity() {
             .containsMatchIn(name) -> "gamer_vidrio"
         slot == "case" && Regex("(?<![a-z0-9])(?:negro|black)(?![a-z0-9])")
             .containsMatchIn(name) -> "negro"
-        slot == "gpu" && Regex("(?<![a-z0-9])(?:dual|2\\s*-?\\s*(?:fan|ventiladores?)|doble\\s*ventilador|ventus\\s*2x|mini|itx|low\\s*profile|compact[ao]?)(?![a-z0-9])")
+        slot == "gpu" && Regex("(?<![a-z0-9])(?:rx\\s*7600|gaming\\s*oc|3x|triple|tuf|rog\\s*strix|aorus)(?![a-z0-9])")
+            .containsMatchIn(name) -> "3fan"
+        slot == "gpu" && Regex("(?<![a-z0-9])(?:dual|ventus\\s*2x|2x|mini|aero)(?![a-z0-9])")
             .containsMatchIn(name) -> "2fan"
         slot == "gpu" -> "3fan"
         slot == "ssd" && Regex("^(?!.*(?:nvme|pcie|pci e)).*(?<![a-z0-9])(?:sata|2\\.5)(?![a-z0-9])")

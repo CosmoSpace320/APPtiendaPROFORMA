@@ -2574,9 +2574,14 @@
     ],
     "gpu": [
       {
+        "variante": "3fan",
+        "archivo": "parts/gpu.glb",
+        "patron": "(?<![a-z0-9])(?:rx\\s*7600|gaming\\s*oc|3x|triple|tuf|rog\\s*strix|aorus)(?![a-z0-9])"
+      },
+      {
         "variante": "2fan",
         "archivo": "parts/gpu_compacta.glb",
-        "patron": "(?<![a-z0-9])(?:dual|2\\s*-?\\s*(?:fan|ventiladores?)|doble\\s*ventilador|ventus\\s*2x|mini|itx|low\\s*profile|compact[ao]?)(?![a-z0-9])"
+        "patron": "(?<![a-z0-9])(?:dual|ventus\\s*2x|2x|mini|aero)(?![a-z0-9])"
       },
       {
         "variante": "3fan",
