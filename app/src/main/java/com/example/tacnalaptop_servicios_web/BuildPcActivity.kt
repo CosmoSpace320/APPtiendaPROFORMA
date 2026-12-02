@@ -6,15 +6,13 @@ import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.ImageView
 import android.widget.ScrollView
-import android.widget.Spinner
 import android.widget.TextView
 import android.util.LruCache
 import android.util.Log
@@ -28,6 +26,8 @@ import com.android.volley.toolbox.JsonObjectRequest
 import com.android.volley.toolbox.Volley
 import com.example.tacnalaptop_servicios_web.ui.applyBrandSystemBars
 import com.example.tacnalaptop_servicios_web.ui.motion.Haptic
+import com.example.tacnalaptop_servicios_web.ui.motion.Motion
+import com.example.tacnalaptop_servicios_web.ui.motion.animationsEnabled
 import com.example.tacnalaptop_servicios_web.ui.motion.animatePrice
 import com.example.tacnalaptop_servicios_web.ui.motion.dp
 import com.example.tacnalaptop_servicios_web.ui.motion.formatPrice
@@ -37,6 +37,7 @@ import com.example.tacnalaptop_servicios_web.ui.showcase.PcStageView
 import com.example.tacnalaptop_servicios_web.ui.showcase.installAmbientGlassBackdrop
 import com.example.tacnalaptop_servicios_web.ui.showcase.loadAnimatedWebp
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -55,8 +56,8 @@ class BuildPcActivity : AppCompatActivity() {
     private val selectedProducts = mutableMapOf<String, Product>()
     private val multiSelections = mutableMapOf<String, MutableList<Product>>()
     private val quantities = mutableMapOf<String, Int>()
-    private lateinit var spinner: Spinner
-    private lateinit var secondSpinner: Spinner
+    private lateinit var selectProductButton: MaterialButton
+    private lateinit var selectSecondProductButton: MaterialButton
     private lateinit var stepText: TextView
     private lateinit var hintText: TextView
     private lateinit var totalText: TextView
@@ -69,12 +70,13 @@ class BuildPcActivity : AppCompatActivity() {
     private lateinit var showAllOptionsButton: View
     private lateinit var quantityLayout: View
     private lateinit var retryStageButton: MaterialButton
+    private lateinit var loadingBadge: View
+    private lateinit var loadingProgress: View
     private var currentStage = 0
     private var currentTotal = 0.0
-    private var bindingStep = false
-    private var bindingSecondStep = false
-    private var mainBindingGeneration = 0
-    private var secondBindingGeneration = 0
+    private var lastNavClickElapsedMs = 0L
+    private var activePickerDialog: BottomSheetDialog? = null
+    private var stageLoading = false
     private var showAllOptions = false
     private var orderRequestInFlight = false
     private var products: List<Product> = emptyList()
@@ -109,8 +111,8 @@ class BuildPcActivity : AppCompatActivity() {
             .filter { it.activo == 1 }
         log5600gClassification(products)
 
-        spinner = findViewById(R.id.spBuildPcProduct)
-        secondSpinner = findViewById(R.id.spBuildPcSecondProduct)
+        selectProductButton = findViewById(R.id.btnSelectBuildProduct)
+        selectSecondProductButton = findViewById(R.id.btnSelectBuildSecondProduct)
         stepText = findViewById(R.id.tvBuildPcStep)
         hintText = findViewById(R.id.tvBuildPcHint)
         totalText = findViewById(R.id.tvBuildPcTotal)
@@ -121,11 +123,15 @@ class BuildPcActivity : AppCompatActivity() {
         quantityLayout.visibility = View.GONE
         stageView = findViewById(R.id.pcBuildStage)
         retryStageButton = findViewById(R.id.btnRetryBuildStage)
+        loadingBadge = findViewById(R.id.layout3dLoadingBadge)
+        loadingProgress = findViewById(R.id.progressBuild3dLoading)
+        stageView.onLoadingStateChanged = ::updateStageLoadingBadge
         stageView.useTransparentBackground()
         stageView.onSceneReady = {
             retryStageButton.visibility = View.GONE
         }
         stageView.onFatalError = {
+            updateStageLoadingBadge(false)
             retryStageButton.visibility = View.VISIBLE
             hintText.text = "No se pudo cargar el visor 3D. Puedes reintentarlo."
         }
@@ -145,9 +151,26 @@ class BuildPcActivity : AppCompatActivity() {
             pressScale()
             setOnClickListener { goToPreviousStage() }
         }
-        findViewById<View>(R.id.btnBuildPcNext).apply {
+        findViewById<MaterialButton>(R.id.btnBuildPcNext).apply {
             pressScale()
-            setOnClickListener { goToNextStage() }
+            setOnClickListener {
+                if (currentStage < stages.lastIndex) goToNextStage() else showOrderSummary()
+            }
+        }
+        selectProductButton.apply {
+            pressScale()
+            setOnClickListener { openProductPicker(isSecondUnit = false) }
+        }
+        selectSecondProductButton.apply {
+            pressScale()
+            setOnClickListener {
+                val slot = stages[currentStage].slot
+                if (multiSelections[slot].orEmpty().size >= 2) {
+                    removeSecondSelection()
+                } else {
+                    openProductPicker(isSecondUnit = true)
+                }
+            }
         }
         findViewById<View>(R.id.btnBuildChecker).apply {
             pressScale()
@@ -177,30 +200,6 @@ class BuildPcActivity : AppCompatActivity() {
             pressScale()
             setOnClickListener { changeQuantity(1) }
         }
-        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-
-            override fun onItemSelected(
-                parent: AdapterView<*>?,
-                view: View?,
-                position: Int,
-                id: Long
-            ) {
-                if (!bindingStep) updateSelection(position)
-            }
-        }
-        secondSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-
-            override fun onItemSelected(
-                parent: AdapterView<*>?,
-                view: View?,
-                position: Int,
-                id: Long
-            ) {
-                if (!bindingSecondStep && position != 0) updateSecondSelection(position)
-            }
-        }
         totalText.text = formatPrice(0.0)
         if (products.isEmpty()) {
             hintText.text = "Cargando productos reales del catálogo..."
@@ -224,6 +223,44 @@ class BuildPcActivity : AppCompatActivity() {
     override fun onDestroy() {
         if (::stageView.isInitialized) stageView.release()
         super.onDestroy()
+    }
+
+    private fun updateStageLoadingBadge(isLoading: Boolean) {
+        stageLoading = isLoading
+        val animationsEnabled = animationsEnabled()
+        loadingProgress.visibility =
+            if (isLoading && animationsEnabled) View.VISIBLE else View.GONE
+        loadingBadge.animate().cancel()
+        if (isLoading) {
+            if (loadingBadge.visibility != View.VISIBLE) {
+                loadingBadge.alpha = if (animationsEnabled) 0f else 1f
+                loadingBadge.visibility = View.VISIBLE
+            }
+            if (animationsEnabled) {
+                loadingBadge.animate()
+                    .alpha(1f)
+                    .setDuration(180L)
+                    .setInterpolator(Motion.EaseOut)
+                    .start()
+            } else loadingBadge.alpha = 1f
+        } else if (loadingBadge.visibility == View.VISIBLE) {
+            if (!animationsEnabled) {
+                loadingBadge.visibility = View.GONE
+                loadingBadge.alpha = 1f
+            } else {
+                loadingBadge.animate()
+                    .alpha(0f)
+                    .setDuration(140L)
+                    .setInterpolator(Motion.EaseOut)
+                    .withEndAction {
+                        if (!stageLoading) {
+                            loadingBadge.visibility = View.GONE
+                            loadingBadge.alpha = 1f
+                        }
+                    }
+                    .start()
+            }
+        }
     }
 
     private fun retryStage() {
@@ -278,16 +315,6 @@ class BuildPcActivity : AppCompatActivity() {
         val compatible = filterCompatible(step.slot, candidates)
         val matching = if (showAllOptions) candidates else compatible
         val selected = selectedProducts[step.slot]
-        val options = mutableListOf(ProductOption(null, "Omitir esta categoría"))
-        options += matching.map { ProductOption(it, "${it.nombre} · ${formatPrice(it.precio)}") }
-        if (selected != null && options.none { it.product?.id == selected.id }) {
-            val compatibilityNote =
-                if (!showAllOptions) " · No compatible con selección actual" else ""
-            options += ProductOption(
-                selected,
-                "${selected.nombre} · ${formatPrice(selected.precio)}$compatibilityNote"
-            )
-        }
         stageHintText = when {
             products.isEmpty() -> "No se pudieron cargar productos del catálogo."
             candidates.isNotEmpty() && compatible.isEmpty() && !showAllOptions ->
@@ -297,24 +324,30 @@ class BuildPcActivity : AppCompatActivity() {
             else -> "Elige un componente disponible del catálogo."
         }
         hintText.text = stageHintText
-        bindingStep = true
-        val bindingGeneration = ++mainBindingGeneration
-        val adapter = ArrayAdapter(this, R.layout.spinner_item, options)
-        adapter.setDropDownViewResource(R.layout.spinner_dropdown_item)
-        spinner.adapter = adapter
-        val optionIndex = options.indexOfFirst { it.product?.id == selected?.id }
-        spinner.setSelection(optionIndex.coerceAtLeast(0), false)
-        spinner.post {
-            if (bindingGeneration == mainBindingGeneration) bindingStep = false
-        }
+        selectProductButton.text = selected?.let { product ->
+            val isUnavailable = matching.none { it.id == product.id }
+            val note = if (isUnavailable && !showAllOptions) " · No compatible" else ""
+            "${product.nombre} · ${formatPrice(product.precio)}$note  ▾"
+        } ?: "Elegir componente (Omitido)  ▾"
+        val multiUnits = multiSelections[step.slot].orEmpty()
+        val canSelectSecond = (step.slot == "ram" || step.slot == "ssd") && multiUnits.isNotEmpty()
+        selectSecondProductButton.visibility = if (canSelectSecond) View.VISIBLE else View.GONE
+        selectSecondProductButton.text =
+            if (multiUnits.size > 1) "✕ Quitar 2da unidad"
+            else "+ Agregar 2da unidad (opcional)  ▾"
+        val previousButton = findViewById<MaterialButton>(R.id.btnBuildPcPrevious)
+        val nextButton = findViewById<MaterialButton>(R.id.btnBuildPcNext)
+        previousButton.isEnabled = currentStage > 0
+        previousButton.alpha = if (currentStage > 0) 1f else 0.45f
+        nextButton.isEnabled = true
+        nextButton.alpha = 1f
+        nextButton.text = if (currentStage < stages.lastIndex) "Siguiente ›" else "Ver resumen ✓"
         showAllOptionsButton.visibility =
             if (candidates.isNotEmpty() && compatible.isEmpty() && !showAllOptions) View.VISIBLE
             else View.GONE
         (showAllOptionsButton as? MaterialButton)?.text =
             "Ver todos los productos (${candidates.size})"
         renderSelectedProduct(step.slot)
-        findViewById<View>(R.id.btnBuildPcPrevious).isEnabled = currentStage > 0
-        findViewById<View>(R.id.btnBuildPcNext).isEnabled = currentStage < stages.lastIndex
         renderStorageModelWarning()
     }
 
@@ -368,12 +401,98 @@ class BuildPcActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateSelection(position: Int) {
-        val option = spinner.selectedItem as? ProductOption ?: return
+    private fun openProductPicker(isSecondUnit: Boolean) {
+        if (activePickerDialog?.isShowing == true || !consumeNavClick()) return
         val step = stages[currentStage]
-        if (option.product?.id == selectedProducts[step.slot]?.id) return
+        val candidates = products.filter { PcCompatibilityBrain.slotForProduct(it) == step.slot }
+        val compatible = filterCompatible(
+            step.slot,
+            candidates,
+            quantityOverride = if (isSecondUnit && step.slot == "ssd") 2 else null
+        )
+        val current = if (isSecondUnit) {
+            multiSelections[step.slot]?.getOrNull(1)
+        } else {
+            selectedProducts[step.slot]
+        }
+        val options = (if (showAllOptions) candidates else compatible).toMutableList()
+        if (current != null && options.none { it.id == current.id }) options += current
+
+        val dialog = BottomSheetDialog(this)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20.dp.toInt(), 20.dp.toInt(), 20.dp.toInt(), 24.dp.toInt())
+        }
+        container.addView(TextView(this).apply {
+            text = if (isSecondUnit) "Segunda unidad · ${step.title}" else step.title
+            textSize = 18f
+            setTextColor(getColor(R.color.text_primary))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(0, 0, 0, 12.dp.toInt())
+        })
+        container.addView(MaterialButton(this).apply {
+            text = if (isSecondUnit) "Quitar segunda unidad" else "Omitir esta categoría"
+            isAllCaps = false
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                50.dp.toInt()
+            ).apply { bottomMargin = 8.dp.toInt() }
+            setBackgroundColor(getColor(R.color.glass_card_elevated))
+            setTextColor(getColor(R.color.text_secondary))
+            pressScale()
+            setOnClickListener {
+                dialog.dismiss()
+                if (isSecondUnit) removeSecondSelection() else applyPrimarySelection(null)
+            }
+        })
+        options.forEach { product ->
+            val isSelected = product.id == current?.id
+            val isIncompatibleSelection = !showAllOptions &&
+                compatible.none { it.id == product.id }
+            container.addView(MaterialButton(this).apply {
+                text = "${product.nombre}  ·  ${formatPrice(product.precio)}" +
+                    if (isSelected) "  ✓" else if (isIncompatibleSelection) {
+                        "  · No compatible con selección actual"
+                    } else {
+                        ""
+                    }
+                isAllCaps = false
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    54.dp.toInt()
+                ).apply { topMargin = 6.dp.toInt() }
+                setBackgroundColor(
+                    if (isSelected) getColor(R.color.brand_blue)
+                    else getColor(R.color.glass_card_fill)
+                )
+                setTextColor(
+                    if (isSelected) Color.WHITE else getColor(R.color.text_primary)
+                )
+                pressScale()
+                setOnClickListener {
+                    dialog.dismiss()
+                    if (isSecondUnit) applySecondSelection(product)
+                    else applyPrimarySelection(product)
+                }
+            })
+        }
+        dialog.setContentView(ScrollView(this).apply {
+            isFillViewport = true
+            addView(container)
+        })
+        activePickerDialog = dialog
+        dialog.setOnDismissListener {
+            if (activePickerDialog === dialog) activePickerDialog = null
+            lastNavClickElapsedMs = SystemClock.elapsedRealtime()
+        }
+        dialog.show()
+    }
+
+    private fun applyPrimarySelection(product: Product?) {
+        val step = stages[currentStage]
         val priorTotal = currentTotal
-        if (option.product == null) {
+        if (product == null) {
             selectedProducts.remove(step.slot)
             if (step.slot == "ram" || step.slot == "ssd") {
                 multiSelections.remove(step.slot)
@@ -385,18 +504,18 @@ class BuildPcActivity : AppCompatActivity() {
                 stageView.setPart(step.slot, null)
             }
         } else {
-            selectedProducts[step.slot] = option.product
+            selectedProducts[step.slot] = product
             if (step.slot == "ram" || step.slot == "ssd") {
                 val units = multiSelections.getOrPut(step.slot) { mutableListOf() }
-                if (units.isEmpty()) units += option.product
-                else units[0] = option.product
+                if (units.isEmpty()) units += product
+                else units[0] = product
                 if (units.size > 2) units.subList(2, units.size).clear()
                 quantities[step.slot] = units.size
                 syncMultiStage(step.slot)
             } else {
                 quantities[step.slot] = 1
-                if (step.slot == "case") stageView.setCase(variantFor("case", option.product))
-                else stageView.setPart(step.slot, variantFor(step.slot, option.product))
+                if (step.slot == "case") stageView.setCase(variantFor("case", product))
+                else stageView.setPart(step.slot, variantFor(step.slot, product))
             }
             stageView.highlight(step.slot)
             stageView.focus(step.slot)
@@ -405,17 +524,14 @@ class BuildPcActivity : AppCompatActivity() {
         stageView.setGhostSlots(requiredGhostSlots.filterNot(selectedProducts::containsKey))
         currentTotal = calculateTotal()
         totalText.animatePrice(priorTotal, currentTotal)
-        renderSelectedProduct(step.slot)
+        renderStage()
         renderCompatibility()
         renderStorageModelWarning()
     }
 
-    private fun updateSecondSelection(position: Int) {
-        if (position == 0) return
+    private fun applySecondSelection(product: Product) {
         val slot = stages[currentStage].slot
         if (slot != "ram" && slot != "ssd") return
-        val option = secondSpinner.selectedItem as? ProductOption ?: return
-        val product = option.product ?: return
         val units = multiSelections[slot] ?: return
         if (units.isEmpty() || units.getOrNull(1)?.id == product.id) return
 
@@ -427,48 +543,9 @@ class BuildPcActivity : AppCompatActivity() {
         stageView.focus(slot)
         currentTotal = calculateTotal()
         totalText.animatePrice(priorTotal, currentTotal)
-        renderSelectedProduct(slot)
+        renderStage()
         renderCompatibility()
         renderStorageModelWarning()
-    }
-
-    private fun bindSecondSpinner(slot: String) {
-        val currentSecond = multiSelections[slot]?.getOrNull(1)
-        val candidates = products.filter { PcCompatibilityBrain.slotForProduct(it) == slot }
-        val compatible = filterCompatible(
-            slot,
-            candidates,
-            quantityOverride = if (slot == "ssd") 2 else null
-        )
-        val matching = if (showAllOptions) candidates else compatible
-        val options = mutableListOf(ProductOption(null, "Selecciona la segunda unidad"))
-        options += matching.map { ProductOption(it, "${it.nombre} · ${formatPrice(it.precio)}") }
-        if (currentSecond != null && options.none { it.product?.id == currentSecond.id }) {
-            options += ProductOption(
-                currentSecond,
-                "${currentSecond.nombre} · ${formatPrice(currentSecond.precio)}"
-            )
-        }
-        val selectedIndex = options.indexOfFirst { it.product?.id == currentSecond?.id }
-        bindingSecondStep = true
-        val bindingGeneration = ++secondBindingGeneration
-        secondSpinner.visibility = View.VISIBLE
-        val adapter = ArrayAdapter(this, R.layout.spinner_item, options)
-        adapter.setDropDownViewResource(R.layout.spinner_dropdown_item)
-        secondSpinner.adapter = adapter
-        secondSpinner.setSelection(selectedIndex.coerceAtLeast(0), false)
-        secondSpinner.post {
-            if (bindingGeneration == secondBindingGeneration) bindingSecondStep = false
-        }
-    }
-
-    private fun hideSecondSpinner() {
-        bindingSecondStep = true
-        val bindingGeneration = ++secondBindingGeneration
-        secondSpinner.visibility = View.GONE
-        secondSpinner.post {
-            if (bindingGeneration == secondBindingGeneration) bindingSecondStep = false
-        }
     }
 
     private fun syncMultiStage(slot: String) {
@@ -492,6 +569,20 @@ class BuildPcActivity : AppCompatActivity() {
         val name = PcCompatibilityBrain.normalizeText(
             "${product.modelo.orEmpty()} ${product.nombre} ${product.marca.orEmpty()}"
         )
+        if (slot == "ssd") {
+            val resolved = PcCompatibilityBrain.modelVariant("almacenamiento", product)?.first
+            val isKnownSataModel = Regex(
+                "(?<![a-z0-9])(?:bx\\s*500|a\\s*400)(?![a-z0-9])"
+            ).containsMatchIn(name)
+            return when {
+                resolved == "sata" || resolved == "ssd_sata" ||
+                    isKnownSataModel ||
+                    Regex("(?<![a-z0-9])(?:sata|2\\.5)(?![a-z0-9])")
+                        .containsMatchIn(name) -> "sata"
+                resolved == "nvme" -> "nvme"
+                else -> "default"
+            }
+        }
         if (slot == "case") {
             return when {
                 Regex("(?<![a-z0-9])(?:v\\s*2|version\\s*2)(?![a-z0-9])")
@@ -501,11 +592,19 @@ class BuildPcActivity : AppCompatActivity() {
                 else -> "negro"
             }
         }
-        if (slot == "cooler" &&
-            Regex("(?<![a-z0-9])(?:aio|liquid[ao]?|master\\s*liquid|core\\s*liquid|water(?:\\s*cool(?:er|ing)?)?|kraken|triton|castle|ls\\s*520|le\\s*520|lt\\s*520|ml\\s*240|ml\\s*360|h\\s*(?:100|150)|240\\s*mm|360\\s*mm)(?![a-z0-9])")
-                .containsMatchIn(name)
-        ) {
-            return "liquida"
+        if (slot == "cooler") {
+            val resolved = PcCompatibilityBrain.modelVariant("cooler", product)?.first
+            val isLiquid = resolved == "liquida" || resolved == "liquid" || resolved == "aio" ||
+                Regex("(?<![a-z0-9])(?:aio|liquid[ao]?|master\\s*liquid|core\\s*liquid|water(?:\\s*cool(?:er|ing)?)?|kraken|triton|castle|ls\\s*(?:520|720)|le\\s*520|lt\\s*520|ml\\s*240|ml\\s*360|h\\s*(?:100|150)|240\\s*mm|360\\s*mm)(?![a-z0-9])")
+                    .containsMatchIn(name)
+            val isTower = resolved == "torre" || resolved == "tower" ||
+                Regex("(?<![a-z0-9])(?:torre|tower|heat\\s*pipes?|heatpipes?|hyper\\s*212|ak\\s*\\d{3}|assassin|dark\\s*rock|nh-[a-z]\\d{1,2}|peerless|phantom\\s*spirit|fera)")
+                    .containsMatchIn(name)
+            return when {
+                isLiquid -> "liquida"
+                isTower -> "torre"
+                else -> "stock"
+            }
         }
         if (slot == "gpu") {
             return when {
@@ -518,25 +617,16 @@ class BuildPcActivity : AppCompatActivity() {
         }
 
         val category = when (slot) {
-        "ssd" -> "almacenamiento"
-        "placa" -> "placa"
-        "psu" -> "psu"
-        "cpu" -> "cpu"
-        else -> slot
+            "placa" -> "placa"
+            "psu" -> "psu"
+            "cpu" -> "cpu"
+            else -> slot
         }
         val resolved = PcCompatibilityBrain.modelVariant(category, product)?.first
         if (!resolved.isNullOrBlank()) {
             return resolved
         }
-        return when {
-            slot == "cooler" && Regex("(?<![a-z0-9])(?:torre|tower|heat\\s*pipes?|heatpipes?|hyper\\s*212|ak\\s*\\d{3}|assassin|dark\\s*rock|nh-[a-z]\\d{1,2}|peerless|phantom\\s*spirit|fera)")
-                .containsMatchIn(name) -> "torre"
-            slot == "ssd" && Regex("^(?!.*(?:nvme|pcie|pci e)).*(?<![a-z0-9])(?:sata|2\\.5)(?![a-z0-9])")
-                .containsMatchIn(name) -> "sata"
-            slot == "ssd" -> "nvme"
-            slot == "cooler" -> "stock"
-            else -> "default"
-        }
+        return "default"
     }
 
     private fun log5600gClassification(catalog: List<Product>) {
@@ -597,6 +687,7 @@ class BuildPcActivity : AppCompatActivity() {
     }
 
     private fun goToNextStage() {
+        if (activePickerDialog?.isShowing == true || !consumeNavClick()) return
         if (currentStage < stages.lastIndex) {
             currentStage++
             showAllOptions = false
@@ -605,11 +696,19 @@ class BuildPcActivity : AppCompatActivity() {
     }
 
     private fun goToPreviousStage() {
+        if (activePickerDialog?.isShowing == true || !consumeNavClick()) return
         if (currentStage > 0) {
             currentStage--
             showAllOptions = false
             renderStage()
         }
+    }
+
+    private fun consumeNavClick(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastNavClickElapsedMs < NAV_CLICK_DEBOUNCE_MS) return false
+        lastNavClickElapsedMs = now
+        return true
     }
 
     private fun onStagePartTapped(slot: String) {
@@ -648,12 +747,9 @@ class BuildPcActivity : AppCompatActivity() {
                 "${units.size} / 2 seleccionados"
             bindBuildProductImage(R.id.ivBuildUnit1, first)
             bindBuildProductImage(R.id.ivBuildUnit2, second)
-            val removeSecond = findViewById<View>(R.id.btnBuildRemoveSecond)
-            removeSecond.visibility = if (second != null) View.VISIBLE else View.GONE
-            if (first != null) bindSecondSpinner(slot) else hideSecondSpinner()
+            findViewById<View>(R.id.btnBuildRemoveSecond).visibility = View.GONE
         } else {
             findViewById<View>(R.id.btnBuildRemoveSecond).visibility = View.GONE
-            hideSecondSpinner()
         }
         if (product == null) return
         findViewById<TextView>(R.id.tvSelectedBuildProductName).text = product.nombre
@@ -704,7 +800,7 @@ class BuildPcActivity : AppCompatActivity() {
         val priorTotal = currentTotal
         currentTotal = calculateTotal()
         totalText.animatePrice(priorTotal, currentTotal)
-        renderSelectedProduct(slot)
+        renderStage()
         renderCompatibility()
         renderStorageModelWarning()
     }
@@ -1037,11 +1133,8 @@ class BuildPcActivity : AppCompatActivity() {
         val title: String
     )
 
-    private data class ProductOption(val product: Product?, private val label: String) {
-        override fun toString(): String = label
-    }
-
     companion object {
         const val EXTRA_PRODUCTS = "catalog_products"
+        private const val NAV_CLICK_DEBOUNCE_MS = 320L
     }
 }

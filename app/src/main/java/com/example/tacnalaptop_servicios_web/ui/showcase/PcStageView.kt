@@ -47,14 +47,26 @@ class PcStageView @JvmOverloads constructor(
         visibility = View.GONE
     }
     private var webView: WebView? = null
-    private var ready = false
+    private var isPageReady = false
     private var released = false
     private var loading = false
     private var pendingFallback = R.drawable.clay_gabinete
-    private val pendingCommands = mutableListOf<String>()
+    private val pendingJsCalls = mutableListOf<String>()
+    private val partVariants = linkedMapOf<String, String>()
+    private var caseStateKnown = false
+    private var caseVariant: String? = null
+    private var ramVariants: List<String> = emptyList()
+    private var storageVariants: List<String> = emptyList()
+    private var ghostSlots: List<String> = emptyList()
+    private var focusPreset = "general"
+    private var highlightSlot: String? = null
+    private var highlightColor = Color.rgb(46, 209, 139)
+    private var reduceMotion = !context.animationsEnabled()
+    private var lastLoadingState = false
     var onPartTapped: ((String) -> Unit)? = null
     var onSceneReady: (() -> Unit)? = null
     var onFatalError: ((String) -> Unit)? = null
+    var onLoadingStateChanged: ((Boolean) -> Unit)? = null
 
     init {
         setBackgroundResource(R.drawable.bg_hardware_stage_container)
@@ -121,22 +133,38 @@ class PcStageView @JvmOverloads constructor(
     }
 
     fun setPart(slot: String, variant: String?) {
+        when (slot) {
+            "ram" -> {
+                setRamVariants(if (variant == null) emptyList() else listOf(variant))
+                return
+            }
+            "ssd" -> {
+                setStorageVariants(if (variant == null) emptyList() else listOf(variant))
+                return
+            }
+            else -> if (variant == null) partVariants.remove(slot)
+            else partVariants[slot] = variant
+        }
         val variantValue = variant?.let(JSONObject::quote) ?: "null"
         enqueue("window.TacnaStage?.setPart(${JSONObject.quote(slot)}, $variantValue)")
     }
 
     fun setCase(variant: String?) {
+        caseStateKnown = true
+        caseVariant = variant
         val variantValue = variant?.let(JSONObject::quote) ?: "null"
         enqueue("window.TacnaStage?.setCase($variantValue)")
     }
 
     fun setRamVariants(variants: List<String>) {
-        val jsonVariants = JSONArray().apply { variants.take(2).forEach(::put) }
+        ramVariants = variants.take(2).toList()
+        val jsonVariants = JSONArray().apply { ramVariants.forEach(::put) }
         enqueue("window.TacnaStage?.setRamVariants($jsonVariants)")
     }
 
     fun setStorageVariants(variants: List<String>) {
-        val jsonVariants = JSONArray().apply { variants.take(2).forEach(::put) }
+        storageVariants = variants.take(2).toList()
+        val jsonVariants = JSONArray().apply { storageVariants.forEach(::put) }
         enqueue("window.TacnaStage?.setStorageVariants($jsonVariants)")
     }
 
@@ -149,25 +177,37 @@ class PcStageView @JvmOverloads constructor(
     }
 
     fun setGhostSlots(slots: List<String>) {
-        val jsonSlots = JSONArray().apply { slots.forEach(::put) }
+        ghostSlots = slots.toList()
+        val jsonSlots = JSONArray().apply { ghostSlots.forEach(::put) }
         enqueue("window.TacnaStage?.setGhostSlots($jsonSlots)")
     }
 
     fun highlight(slot: String?, color: Int = Color.rgb(46, 209, 139)) {
-        val colorValue = String.format(Locale.US, "0x%06x", color and 0xFFFFFF)
+        highlightSlot = slot
+        highlightColor = color and 0xFFFFFF
+        val colorValue = String.format(Locale.US, "0x%06x", highlightColor)
         val slotValue = slot?.let(JSONObject::quote) ?: "null"
         enqueue("window.TacnaStage?.highlight($slotValue, $colorValue)")
     }
 
     fun focus(preset: String) {
+        focusPreset = preset
         enqueue("window.TacnaStage?.focus(${JSONObject.quote(preset)})")
     }
 
     fun clear() {
+        partVariants.clear()
+        ramVariants = emptyList()
+        storageVariants = emptyList()
+        ghostSlots = emptyList()
+        highlightSlot = null
+        caseStateKnown = false
+        caseVariant = null
         enqueue("window.TacnaStage?.clear()")
     }
 
     fun setReduceMotion(reduceMotion: Boolean = !context.animationsEnabled()) {
+        this.reduceMotion = reduceMotion
         enqueue("window.TacnaStage?.setReduceMotion($reduceMotion)")
     }
 
@@ -189,9 +229,13 @@ class PcStageView @JvmOverloads constructor(
 
     fun release() {
         if (released) return
+        if (lastLoadingState) {
+            lastLoadingState = false
+            onLoadingStateChanged?.invoke(false)
+        }
         released = true
         loader.hideLoading()
-        pendingCommands.clear()
+        pendingJsCalls.clear()
         webView?.apply {
             stopLoading()
             removeJavascriptInterface(BRIDGE_NAME)
@@ -199,7 +243,7 @@ class PcStageView @JvmOverloads constructor(
             destroy()
         }
         webView = null
-        ready = false
+        isPageReady = false
     }
 
     override fun onDetachedFromWindow() {
@@ -225,8 +269,9 @@ class PcStageView @JvmOverloads constructor(
     @SuppressLint("SetJavaScriptEnabled")
     private fun openStage(query: String) {
         released = false
-        ready = false
-        pendingCommands.clear()
+        isPageReady = false
+        pendingJsCalls.clear()
+        updateLoadingState(false)
         val viewer = ensureWebView()
         viewer.animate().cancel()
         viewer.alpha = 0f
@@ -319,20 +364,50 @@ class PcStageView @JvmOverloads constructor(
 
     private fun enqueue(script: String) {
         val viewer = webView
-        if (ready && viewer != null) {
+        if (isPageReady && viewer != null) {
             viewer.evaluateJavascript(script, null)
         } else {
-            pendingCommands += script
+            pendingJsCalls += script
         }
     }
 
     private fun flushPendingCommands() {
         val viewer = webView ?: return
-        while (pendingCommands.isNotEmpty()) {
-            val commands = pendingCommands.toList()
-            pendingCommands.clear()
-            commands.forEach { script -> viewer.evaluateJavascript(script, null) }
+        while (pendingJsCalls.isNotEmpty()) {
+            val calls = pendingJsCalls.toList()
+            pendingJsCalls.clear()
+            calls.forEach { script -> viewer.evaluateJavascript(script, null) }
         }
+    }
+
+    private fun markStageReady() {
+        if (released || isPageReady) return
+        isPageReady = true
+        flushPendingCommands()
+        syncState()
+    }
+
+    private fun syncState() {
+        val state = JSONObject()
+            .put("caseStateKnown", caseStateKnown)
+            .put("caseVariant", caseVariant ?: JSONObject.NULL)
+            .put("parts", JSONObject().apply {
+                partVariants.forEach { (slot, variant) -> put(slot, variant) }
+            })
+            .put("ramVariants", JSONArray().apply { ramVariants.forEach(::put) })
+            .put("storageVariants", JSONArray().apply { storageVariants.forEach(::put) })
+            .put("ghostSlots", JSONArray().apply { ghostSlots.forEach(::put) })
+            .put("focus", focusPreset)
+            .put("highlight", highlightSlot ?: JSONObject.NULL)
+            .put("highlightColor", highlightColor)
+            .put("reduceMotion", reduceMotion)
+        webView?.evaluateJavascript("window.TacnaStage?.syncState($state)", null)
+    }
+
+    private fun updateLoadingState(isLoading: Boolean) {
+        if (released || lastLoadingState == isLoading) return
+        lastLoadingState = isLoading
+        onLoadingStateChanged?.invoke(isLoading)
     }
 
     private fun handleEvent(eventJson: String) {
@@ -340,10 +415,7 @@ class PcStageView @JvmOverloads constructor(
             if (released) return@post
             val event = JSONObject(eventJson)
             when (event.optString("type")) {
-                "ready" -> {
-                    ready = true
-                    flushPendingCommands()
-                }
+                "ready" -> markStageReady()
                 "sceneReady" -> showModel()
                 "partTapped" -> event.optString("slot")
                     .takeIf { it.isNotBlank() }
@@ -374,6 +446,8 @@ class PcStageView @JvmOverloads constructor(
                     "3D part failed: slot=${event.optString("slot")} " +
                         "path=${event.optString("path")} msg=${event.optString("msg")}"
                 )
+                "loadingStateChanged" ->
+                    updateLoadingState(event.optBoolean("isLoading"))
             }
         }
     }
@@ -437,7 +511,8 @@ class PcStageView @JvmOverloads constructor(
     }
 
     private fun fail(message: String) {
-        ready = false
+        isPageReady = false
+        updateLoadingState(false)
         showFallback()
         Log.e(TAG, message)
         onFatalError?.invoke(message)
@@ -465,6 +540,16 @@ class PcStageView @JvmOverloads constructor(
         @JavascriptInterface
         fun onEvent(eventJson: String) {
             handleEvent(eventJson)
+        }
+
+        @JavascriptInterface
+        fun onStageReady() {
+            mainHandler.post { markStageReady() }
+        }
+
+        @JavascriptInterface
+        fun onLoadingStateChanged(isLoading: Boolean) {
+            mainHandler.post { updateLoadingState(isLoading) }
         }
 
         @JavascriptInterface

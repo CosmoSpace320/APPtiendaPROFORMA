@@ -100,6 +100,50 @@
             app:backgroundTint="@color/brand_blue"
             app:cornerRadius="14dp"
             android:textColor="@color/white" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/layout3dLoadingBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_margin="10dp"
+            android:clickable="false"
+            android:focusable="false"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/glass_card_fill"
+            app:cardCornerRadius="14dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/glass_border_subtle"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp">
+
+                <ProgressBar
+                    android:id="@+id/progressBuild3dLoading"
+                    style="?android:attr/progressBarStyleSmall"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginEnd="8dp"
+                    android:indeterminate="true"
+                    android:indeterminateTint="@color/brand_cyan" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite"
+                    android:text="Actualizando 3D..."
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
     </FrameLayout>
 
     <ScrollView
@@ -132,13 +176,21 @@
                 android:layout_marginTop="6dp"
                 android:textColor="@color/brand_text_secondary" />
 
-            <Spinner
-                android:id="@+id/spBuildPcProduct"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSelectBuildProduct"
                 android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/welcome_component_card"
-                android:contentDescription="Selecciona un componente" />
+                android:layout_height="54dp"
+                android:layout_marginTop="8dp"
+                android:ellipsize="end"
+                android:gravity="start|center_vertical"
+                android:maxLines="1"
+                android:text="Elegir componente  ▾"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary"
+                app:backgroundTint="@color/glass_card_fill"
+                app:cornerRadius="14dp"
+                app:strokeColor="@color/glass_border_white"
+                app:strokeWidth="1dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnShowAllBuildOptions"
@@ -352,14 +404,22 @@
                         app:strokeWidth="1dp" />
                 </LinearLayout>
 
-                <Spinner
-                    android:id="@+id/spBuildPcSecondProduct"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSelectBuildSecondProduct"
                     android:layout_width="match_parent"
-                    android:layout_height="56dp"
+                    android:layout_height="50dp"
                     android:layout_marginTop="6dp"
-                    android:background="@drawable/welcome_component_card"
-                    android:contentDescription="Selecciona la segunda unidad"
-                    android:visibility="gone" />
+                    android:ellipsize="end"
+                    android:gravity="start|center_vertical"
+                    android:maxLines="1"
+                    android:text="+ Agregar 2da unidad (opcional)  ▾"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary"
+                    android:visibility="gone"
+                    app:backgroundTint="@color/glass_card_fill"
+                    app:cornerRadius="14dp"
+                    app:strokeColor="@color/glass_border_white"
+                    app:strokeWidth="1dp" />
             </LinearLayout>
 
             <LinearLayout
@@ -415,38 +475,6 @@
                     app:strokeWidth="1dp" />
             </LinearLayout>
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="horizontal">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnBuildPcPrevious"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="1"
-                    android:text="Anterior"
-                    android:textAllCaps="false"
-                    app:backgroundTint="@color/brand_surface"
-                    app:cornerRadius="14dp"
-                    app:strokeColor="@color/glass_border"
-                    app:strokeWidth="1dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnBuildPcNext"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:text="Siguiente"
-                    android:textAllCaps="false"
-                    app:backgroundTint="@color/brand_surface"
-                    app:cornerRadius="14dp"
-                    app:strokeColor="@color/glass_border"
-                    app:strokeWidth="1dp" />
-            </LinearLayout>
-
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnBuildChecker"
                 android:layout_width="match_parent"
@@ -468,6 +496,40 @@
                 android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBuildPcPrevious"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:text="‹ Anterior"
+            android:textAllCaps="false"
+            android:textColor="@color/brand_text_primary"
+            app:backgroundTint="@color/brand_surface"
+            app:cornerRadius="14dp"
+            app:strokeColor="@color/glass_border"
+            app:strokeWidth="1dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBuildPcNext"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:text="Siguiente ›"
+            android:textAllCaps="false"
+            android:textColor="@color/brand_text_primary"
+            app:backgroundTint="@color/brand_surface"
+            app:cornerRadius="14dp"
+            app:strokeColor="@color/glass_border"
+            app:strokeWidth="1dp" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/buildBottomBar"

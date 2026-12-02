@@ -56,10 +56,41 @@ let orbitTheta = 1.1;
 let caseRevision = 0;
 let finalShowcase = false;
 let cameraTransition = null;
+let loadingStateNotified = false;
+let lastFocusedSlot = 'general';
 
 function emit(type, payload = {}) {
   if (!bridge || typeof bridge.onEvent !== 'function') return;
   bridge.onEvent(JSON.stringify({ type, ...payload }));
+}
+
+function reportLoadingState() {
+  const isLoading = pendingPartSlots.size > 0;
+  if (isLoading === loadingStateNotified) return;
+  loadingStateNotified = isLoading;
+  if (typeof bridge?.onLoadingStateChanged === 'function') {
+    bridge.onLoadingStateChanged(isLoading);
+  } else {
+    emit('loadingStateChanged', { isLoading });
+  }
+}
+
+function addPendingPartSlot(slot) {
+  const wasLoading = pendingPartSlots.size > 0;
+  pendingPartSlots.add(slot);
+  if (!wasLoading) reportLoadingState();
+}
+
+function removePendingPartSlot(slot) {
+  const wasLoading = pendingPartSlots.size > 0;
+  pendingPartSlots.delete(slot);
+  if (wasLoading && pendingPartSlots.size === 0) reportLoadingState();
+}
+
+function clearPendingPartSlots() {
+  if (pendingPartSlots.size === 0) return;
+  pendingPartSlots.clear();
+  reportLoadingState();
 }
 
 function emitPartError(slot, path, error) {
@@ -479,11 +510,12 @@ function disposeCaseMaterialCopies(root) {
   });
 }
 
-async function setCase(variant = null) {
+async function setCase(variant = null, shouldRestoreFocus = true) {
   if (!caseRoot || !manifest?.case) return;
   const revision = ++caseRevision;
   const selectedVariant = variant || 'default';
   const casePath = manifest.case.variants?.[selectedVariant] || manifest.case.file;
+  addPendingPartSlot('case');
   try {
     const template = await loadAsset(casePath);
     if (revision !== caseRevision) return;
@@ -499,7 +531,7 @@ async function setCase(variant = null) {
       ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
       removeGhost(slot);
     }
-    pendingPartSlots.clear();
+    clearPendingPartSlots();
     pendingPartRequests.clear();
     const nextRoot = SkeletonUtils.clone(template);
     nextRoot.name = 'gabinete';
@@ -569,8 +601,10 @@ async function setCase(variant = null) {
         void setPart(slot, request.variant);
       }
     });
+    if (shouldRestoreFocus) focus(lastFocusedSlot);
     requestRender();
   } catch (error) {
+    if (revision === caseRevision) removePendingPartSlot('case');
     emitPartError('case', casePath, error);
   }
 }
@@ -647,7 +681,7 @@ function mountPart(part, slot, path, revision = slotLoadSeq[slot]) {
 }
 
 function confirmPartMounted(slot) {
-  if (slot !== 'ram' && slot !== 'ssd') pendingPartSlots.delete(slot);
+  if (slot !== 'ram' && slot !== 'ssd') removePendingPartSlot(slot);
   ghostSlots.delete(slot);
   ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
   removeGhost(slot);
@@ -657,7 +691,7 @@ function confirmPartMounted(slot) {
 function finishPendingPartRequest(slot, request, revision) {
   if (slotLoadSeq[slot] !== revision || pendingPartRequests.get(slot) !== request) return;
   pendingPartRequests.delete(slot);
-  pendingPartSlots.delete(slot);
+  removePendingPartSlot(slot);
 }
 
 function removeInstalledParts(slot) {
@@ -745,7 +779,7 @@ async function setPart(slot, variant) {
   const revision = clearSlot(slot, variant != null);
   if (variant == null) {
     pendingPartRequests.delete(slot);
-    pendingPartSlots.delete(slot);
+    removePendingPartSlot(slot);
     if (requiredGhostSlots.has(slot)) {
       ghostSlots.add(slot);
       void showGhost(slot);
@@ -755,7 +789,7 @@ async function setPart(slot, variant) {
   }
   const request = { kind: 'single', variant: String(variant) };
   pendingPartRequests.set(slot, request);
-  pendingPartSlots.add(slot);
+  addPendingPartSlot(slot);
   ghostSlots.delete(slot);
   const loaded = await loadSlotTemplate(slot, variant, revision);
   if (revision !== slotLoadSeq[slot]) return;
@@ -822,18 +856,8 @@ function updateCableVisibility(part) {
 
 function syncCables() {
   if (!caseRoot) return;
-  const hasBoard = Boolean(caseRoot.getObjectByName('part_placa'));
-  const hasPsu = Boolean(caseRoot.getObjectByName('part_psu'));
   const cables = caseRoot.getObjectByName('part_cables');
-  if (!hasBoard || !hasPsu) {
-    if (cables || pendingPartSlots.has('cables')) void setPart('cables', null);
-    return;
-  }
-  if (cables) {
-    updateCableVisibility(cables);
-    return;
-  }
-  if (!pendingPartSlots.has('cables')) void setPart('cables', 'default');
+  if (cables || pendingPartSlots.has('cables')) void setPart('cables', null);
 }
 
 async function setRamVariants(variants) {
@@ -844,19 +868,19 @@ async function setRamVariants(variants) {
   const revision = clearSlot('ram', selected.length > 0);
   if (selected.length === 0) {
     pendingPartRequests.delete('ram');
-    pendingPartSlots.delete('ram');
+    removePendingPartSlot('ram');
     addRequiredGhost('ram');
     return;
   }
   const request = { kind: 'ram', variants: selected };
   pendingPartRequests.set('ram', request);
-  pendingPartSlots.add('ram');
+  addPendingPartSlot('ram');
   ghostSlots.delete('ram');
   const loaded = await Promise.all(
     selected.map((variant) => loadSlotTemplate('ram', variant, revision))
   );
   if (revision !== slotLoadSeq.ram) return;
-  pendingPartSlots.delete('ram');
+  removePendingPartSlot('ram');
   if (pendingPartRequests.get('ram') === request) pendingPartRequests.delete('ram');
   let mountedCount = 0;
   loaded.forEach((entry, index) => {
@@ -893,14 +917,14 @@ async function setStorageVariants(variants) {
   slotLoadSeq.ssd_sata = revision;
   if (selected.length === 0) {
     pendingPartRequests.delete('ssd');
-    pendingPartSlots.delete('ssd');
+    removePendingPartSlot('ssd');
     addRequiredGhost('ssd');
     syncCables();
     return;
   }
   const request = { kind: 'storage', variants: selected };
   pendingPartRequests.set('ssd', request);
-  pendingPartSlots.add('ssd');
+  addPendingPartSlot('ssd');
   ghostSlots.delete('ssd');
   const loaded = await Promise.all(
     selected.map(async (variant) => {
@@ -912,13 +936,14 @@ async function setStorageVariants(variants) {
         );
         return null;
       }
-      const mountSlot = variant === 'sata' ? 'ssd_sata' : 'ssd';
+      const isSata = variant === 'sata' || variant === 'ssd_sata';
+      const mountSlot = 'ssd';
       const entry = await loadSlotTemplate(mountSlot, variant, revision);
-      return entry ? { ...entry, mountSlot } : null;
+      return entry ? { ...entry, mountSlot, isSata } : null;
     })
   );
   if (revision !== slotLoadSeq.ssd) return;
-  pendingPartSlots.delete('ssd');
+  removePendingPartSlot('ssd');
   if (pendingPartRequests.get('ssd') === request) pendingPartRequests.delete('ssd');
   const mountIndices = new Map();
   let mountedCount = 0;
@@ -932,7 +957,7 @@ async function setStorageVariants(variants) {
       return;
     }
     const drive = SkeletonUtils.clone(entry.template);
-    drive.name = entry.mountSlot === 'ssd_sata'
+    drive.name = entry.isSata
       ? (anchorIndex === 0 ? 'part_ssd_sata' : 'part_ssd_sata_extra')
       : (anchorIndex === 0 ? 'part_ssd' : 'part_ssd_extra');
     drive.userData.slot = 'ssd';
@@ -948,7 +973,7 @@ async function setStorageVariants(variants) {
   if (mountedCount === 0) {
     const hasUnsupportedModel = selected.every((variant) => variant === 'hdd');
     if (hasUnsupportedModel) {
-      pendingPartSlots.delete('ssd');
+      removePendingPartSlot('ssd');
       removeGhost('ssd');
     } else {
       addRequiredGhost('ssd');
@@ -973,6 +998,7 @@ function highlight(slot, color = 0x2ed18b) {
 }
 
 function focus(preset = 'general') {
+  lastFocusedSlot = preset || 'general';
   const value = manifest?.camara_presets?.[preset] || manifest?.camara_presets?.general;
   if (!value) return;
   if (cameraTransition) activeAnimations.delete(cameraTransition);
@@ -1072,10 +1098,33 @@ function clearAssembly() {
       disposeOwnedPartMaterials(child);
     }
   }
-  pendingPartSlots.clear();
+  clearPendingPartSlots();
   pendingPartRequests.clear();
   removeOutline();
   requestRender();
+}
+
+async function syncState(state = {}) {
+  if (typeof state.reduceMotion === 'boolean') {
+    window.TacnaStage?.setReduceMotion(state.reduceMotion);
+  }
+  if (state.caseStateKnown) {
+    await setCase(state.caseVariant ?? null, false);
+  }
+  const parts = Object.entries(state.parts || {})
+    .filter(([slot]) => slot !== 'case' && slot !== 'ram' && slot !== 'ssd');
+  await Promise.all(parts.map(([slot, variant]) => setPart(slot, variant ?? null)));
+  await Promise.all([
+    setRamVariants(state.ramVariants || []),
+    setStorageVariants(state.storageVariants || [])
+  ]);
+  setGhostSlots(state.ghostSlots || []);
+  if (state.highlight) {
+    highlight(state.highlight, state.highlightColor || 0x2ed18b);
+  } else {
+    highlight(null);
+  }
+  focus(state.focus || lastFocusedSlot);
 }
 
 function nearestSlot(object) {
@@ -1198,51 +1247,59 @@ function installInput() {
 }
 
 async function startAssembler() {
-  const [manifestResponse, anchorsResponse] = await Promise.all([
-    fetch(new URL('../parts_manifest.json', location.href)),
-    fetch(new URL('../parts/anchors.json', location.href))
-  ]);
-  if (!manifestResponse.ok) throw new Error('No se pudo leer parts_manifest.json');
-  if (!anchorsResponse.ok) throw new Error('No se pudo leer parts/anchors.json');
-  [manifest, anchorConfig] = await Promise.all([
-    manifestResponse.json(),
-    anchorsResponse.json()
-  ]);
-  const gltf = await loadGltf(manifest.case.file);
-  stopModelMixer();
-  caseRoot = SkeletonUtils.clone(gltf.scene);
-  caseRoot.userData.caseVariant = 'default';
-  modelClips = gltf.animations || [];
-  mixerRoot = caseRoot;
-  if (modelClips.length > 0 && !reduceMotion) startModelMixer();
-  caseRoot.name = 'gabinete';
-  configureCaseSkeleton(caseRoot);
-  caseRoot.traverse((node) => {
-    if (node.isMesh) {
-      node.castShadow = true;
-      node.receiveShadow = true;
-    }
-  });
-  stageRoot.add(caseRoot);
-  forceRenderFrames();
-  if (deskMesh) deskMesh.visible = false;
-  syncOrbitFromCamera();
-  const anchors = new Set();
-  caseRoot.traverse((node) => {
-    if (node.name.startsWith('slot_')) anchors.add(node.name);
-  });
-  const required = Object.values(manifest.slots || {}).flatMap((definition) => (
-    definition.anchors || (definition.anchor ? [definition.anchor] : [])
-  ));
-  const missing = required.filter((name) => !anchors.has(name));
-  const virtualMissing = missing.filter((name) => {
-    const position = anchorConfig?.caseProfiles?.default?.[name] || anchorConfig?.[name];
-    return !Array.isArray(position) || position.length !== 3;
-  });
-  if (virtualMissing.length > 0) throw new Error(`Faltan anclas: ${virtualMissing.join(', ')}`);
-  modelLoaded = true;
-  emit('ready', { mode: 'assembler', anchors: [...anchors] });
-  requestRender();
+  addPendingPartSlot('case');
+  try {
+    const [manifestResponse, anchorsResponse] = await Promise.all([
+      fetch(new URL('../parts_manifest.json', location.href)),
+      fetch(new URL('../parts/anchors.json', location.href))
+    ]);
+    if (!manifestResponse.ok) throw new Error('No se pudo leer parts_manifest.json');
+    if (!anchorsResponse.ok) throw new Error('No se pudo leer parts/anchors.json');
+    [manifest, anchorConfig] = await Promise.all([
+      manifestResponse.json(),
+      anchorsResponse.json()
+    ]);
+    const gltf = await loadGltf(manifest.case.file);
+    stopModelMixer();
+    caseRoot = SkeletonUtils.clone(gltf.scene);
+    caseRoot.userData.caseVariant = 'default';
+    modelClips = gltf.animations || [];
+    mixerRoot = caseRoot;
+    if (modelClips.length > 0 && !reduceMotion) startModelMixer();
+    caseRoot.name = 'gabinete';
+    configureCaseSkeleton(caseRoot);
+    caseRoot.traverse((node) => {
+      if (node.isMesh) {
+        node.castShadow = true;
+        node.receiveShadow = true;
+      }
+    });
+    stageRoot.add(caseRoot);
+    forceRenderFrames();
+    if (deskMesh) deskMesh.visible = false;
+    syncOrbitFromCamera();
+    const anchors = new Set();
+    caseRoot.traverse((node) => {
+      if (node.name.startsWith('slot_')) anchors.add(node.name);
+    });
+    const required = Object.values(manifest.slots || {}).flatMap((definition) => (
+      definition.anchors || (definition.anchor ? [definition.anchor] : [])
+    ));
+    const missing = required.filter((name) => !anchors.has(name));
+    const virtualMissing = missing.filter((name) => {
+      const position = anchorConfig?.caseProfiles?.default?.[name] || anchorConfig?.[name];
+      return !Array.isArray(position) || position.length !== 3;
+    });
+    if (virtualMissing.length > 0) throw new Error(`Faltan anclas: ${virtualMissing.join(', ')}`);
+    modelLoaded = true;
+    emit('ready', { mode: 'assembler', anchors: [...anchors] });
+    if (typeof bridge?.onStageReady === 'function') bridge.onStageReady();
+    requestRender();
+  } catch (error) {
+    removePendingPartSlot('case');
+    throw error;
+  }
+  removePendingPartSlot('case');
 }
 
 function centerAndScale(root) {
@@ -1368,6 +1425,7 @@ async function startSingleModel() {
   }
   modelLoaded = true;
   emit('ready', { mode: 'single', model: singleModel });
+  if (typeof bridge?.onStageReady === 'function') bridge.onStageReady();
   requestRender();
 }
 
@@ -1394,6 +1452,7 @@ window.TacnaStage = {
   confirmPartMounted,
   setCase,
   setStorageVariants,
+  syncState,
   setGhostSlots,
   highlight,
   focus,
