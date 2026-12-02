@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:name="mark_t"
+        android:fillColor="#F8FAFC"
+        android:pathData="M18,8h28c3.3,0 6,2.7 6,6s-2.7,6 -6,6H37v28c0,3.3 -2.2,6 -5,6s-5,-2.7 -5,-6V20h-9c-3.3,0 -6,-2.7 -6,-6s2.7,-6 6,-6z" />
+</vector>

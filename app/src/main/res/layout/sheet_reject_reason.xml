@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rejectSheetRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/brand_surface"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Motivo de observación"
+        android:textColor="@color/brand_text_primary"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <RadioGroup
+        android:id="@+id/rgRejectReasons"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp">
+
+        <RadioButton
+            android:id="@+id/reasonIncomplete"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="Monto incompleto / falta saldo"
+            android:textColor="@color/brand_text_primary" />
+
+        <RadioButton
+            android:id="@+id/reasonUnreadable"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="Captura ilegible o comprobante no válido"
+            android:textColor="@color/brand_text_primary" />
+
+        <RadioButton
+            android:id="@+id/reasonNotReflected"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="Operación no reflejada en Yape"
+            android:textColor="@color/brand_text_primary" />
+
+        <RadioButton
+            android:id="@+id/reasonOutOfStock"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="Sin stock disponible"
+            android:textColor="@color/brand_text_primary" />
+
+        <RadioButton
+            android:id="@+id/reasonOther"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:text="Otro motivo"
+            android:textColor="@color/brand_text_primary" />
+    </RadioGroup>
+
+    <EditText
+        android:id="@+id/etOtherReason"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/welcome_component_card"
+        android:hint="Escribe el motivo"
+        android:inputType="textCapSentences|textMultiLine"
+        android:minHeight="52dp"
+        android:padding="12dp"
+        android:textColor="@color/brand_text_primary"
+        android:textColorHint="@color/brand_text_secondary"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/tvRejectError"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:textColor="@color/danger_rose"
+        android:visibility="gone" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnSubmitRejection"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="12dp"
+        android:text="Confirmar observación"
+        android:textAllCaps="false"
+        app:backgroundTint="@color/danger_rose"
+        app:cornerRadius="14dp" />
+</LinearLayout>

@@ -1,0 +1,10 @@
+Archivos encontrados: 4  |  unicos: 4  |  duplicados exactos descartados: 0
+Gabinetes listos para la app: gabinete_gamer_vidrio.glb, gabinete_gamer_vidrio_v2.glb
+AVISO: no existe la carpeta de piezas /nonexistent; se omite la comprobacion de encaje.
+tools/: RegexCheck.java, auditar_y_unificar.py, inspect_glb.py, pc_rules_engine.py, test_rules.py, test_rules_v2.py, validar_regex.py, validate_glb.py
+Cerebro maestro v2.0.0 -> /home/claude/maestro/final2/app/src/main/assets/data/pc_compatibility_rules.json  (fuentes: 3, regex que no compilan: 0)
+parts_manifest base: /mnt/user-data/uploads/parts_manifest.json
+parts_manifest.json maestro -> /home/claude/maestro/final2/app/src/main/assets/3d/parts_manifest.json (21 referencias a .glb)
+test_rules.py -> rc=0 | 395 comprobaciones, 0 fallos, 260 regex compiladas
+test_rules_v2.py -> rc=0 | 72 comprobaciones, 0 fallos
+validar_regex.py -> rc=0 | regex extraidas: 319 / Python re              OK 319/319 / Node (ECMAScript)      OK 319/319 / Java java.util.regex   OK 319/319

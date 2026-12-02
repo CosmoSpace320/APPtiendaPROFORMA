@@ -1,0 +1,62 @@
+[
+  {
+    "archivo": "anim_cargando_armador.webp",
+    "animado": true,
+    "frames": 60,
+    "size": [
+      360,
+      360
+    ],
+    "kb": 254.2,
+    "salto_ultimo_a_primero": 0.756,
+    "cambio_medio": 0.927,
+    "cambio_max": 1.504,
+    "ok": true,
+    "quality": 76
+  },
+  {
+    "archivo": "anim_yape_exito.webp",
+    "animado": true,
+    "frames": 60,
+    "size": [
+      360,
+      360
+    ],
+    "kb": 272.2,
+    "salto_ultimo_a_primero": 1.581,
+    "cambio_medio": 0.915,
+    "cambio_max": 1.555,
+    "ok": true,
+    "quality": 73
+  },
+  {
+    "archivo": "anim_carrito_vacio.webp",
+    "animado": true,
+    "frames": 72,
+    "size": [
+      360,
+      360
+    ],
+    "kb": 276.8,
+    "salto_ultimo_a_primero": 1.964,
+    "cambio_medio": 1.159,
+    "cambio_max": 1.666,
+    "ok": true,
+    "quality": 79
+  },
+  {
+    "archivo": "anim_hero_tienda.webp",
+    "animado": true,
+    "frames": 72,
+    "size": [
+      512,
+      320
+    ],
+    "kb": 135.2,
+    "salto_ultimo_a_primero": 0.357,
+    "cambio_medio": 0.347,
+    "cambio_max": 0.358,
+    "ok": true,
+    "quality": 85
+  }
+]

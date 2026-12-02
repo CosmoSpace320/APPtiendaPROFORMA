@@ -1,0 +1,24 @@
+{
+  "unidades": "metros, Y arriba, frente a +Z",
+  "case": { "file": "parts/gabinete.glb", "anchors_en_el_glb": true },
+  "slots": {
+    "placa":   { "anchor": "slot_mobo",   "variants": { "default": "parts/placa.glb" } },
+    "psu":     { "anchor": "slot_psu",    "variants": { "default": "parts/psu.glb" } },
+    "cpu":     { "anchor": "slot_cpu",    "variants": { "default": "parts/cpu.glb" } },
+    "cooler":  { "anchor": "slot_cooler", "variants": { "default": "parts/cooler_stock.glb", "stock": "parts/cooler_stock.glb", "torre": "parts/cooler_torre.glb" } },
+    "gpu":     { "anchor": "slot_gpu",    "variants": { "default": "parts/gpu.glb", "3fan": "parts/gpu.glb", "2fan": "parts/gpu_compacta.glb" } },
+    "ssd":     { "anchor": "slot_ssd",    "variants": { "default": "parts/ssd.glb" } },
+    "ram":     { "anchors": ["slot_ram_1", "slot_ram_2", "slot_ram_3", "slot_ram_4"], "variants": { "default": "parts/ram.glb" }, "nota": "1 modelo clonado por modulo; orden de llenado 1,2,3,4" }
+  },
+  "perifericos": { "laptop": "parts/laptop.glb", "monitor": "parts/monitor.glb", "teclado": "parts/teclado.glb", "mouse": "parts/mouse.glb" },
+  "hero": "parts/pc_armada.glb",
+  "camara_presets": {
+    "general": { "pos": [0.52, 0.46, 0.78], "target": [0.0, 0.22, -0.02], "fov": 30 },
+    "placa":   { "pos": [0.20, 0.34, 0.34], "target": [-0.04, 0.27, -0.10], "fov": 30 },
+    "cpu":     { "pos": [0.05, 0.40, 0.22], "target": [-0.07, 0.32, -0.095], "fov": 30 },
+    "ram":     { "pos": [0.25, 0.36, 0.22], "target": [0.03, 0.31, -0.085], "fov": 30 },
+    "gpu":     { "pos": [0.38, 0.30, 0.34], "target": [0.12, 0.27, -0.06], "fov": 30 },
+    "psu":     { "pos": [0.20, 0.16, 0.34], "target": [-0.05, 0.07, -0.04], "fov": 30 },
+    "ssd":     { "pos": [0.05, 0.30, 0.22], "target": [-0.07, 0.24, -0.098], "fov": 30 }
+  }
+}

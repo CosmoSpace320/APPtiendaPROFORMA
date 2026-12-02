@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="bg_canvas_base">#F1F5FB</color>
+    <color name="glass_card_fill">#CCFFFFFF</color>
+    <color name="glass_card_elevated">#EBFFFFFF</color>
+    <color name="glass_border_white">#FFFFFFFF</color>
+    <color name="glass_border_subtle">#80CBD5E1</color>
+    <color name="danger_rose">#E11D48</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#475569</color>
+    <color name="navy">#F1F5FB</color>
+    <color name="navy_light">#EBFFFFFF</color>
+    <color name="accent">#1D63FF</color>
+    <color name="background">#F1F5FB</color>
+    <color name="surface">#CCFFFFFF</color>
+    <color name="success">#059669</color>
+    <color name="glass_border">#80CBD5E1</color>
+</resources>

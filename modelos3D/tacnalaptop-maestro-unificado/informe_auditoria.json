@@ -1,0 +1,235 @@
+{
+ "inventario": [
+  {
+   "archivo": "clay_gabinete_gamer_vidrio_v1.png",
+   "tipo": "png",
+   "sha256": "2fe4867aac760a37c28b8d20f1ff0b72dec8f2614efaf35f258442d5ebeefb1e",
+   "bytes": 46370,
+   "origenes": [
+    "/mnt/user-data/uploads/clay_gabinete_gamer_vidrio.png"
+   ],
+   "variante": 1,
+   "dim": "512x512 RGBA"
+  },
+  {
+   "archivo": "clay_gabinete_gamer_vidrio_v2.png",
+   "tipo": "png",
+   "sha256": "43166a3e1253734ed48aa9260d8cabc293380a35ba70db4a5df0b258d20fbdaf",
+   "bytes": 118846,
+   "origenes": [
+    "/mnt/user-data/uploads/clay_gabinete_gamer_vidrio_1.png"
+   ],
+   "variante": 2,
+   "dim": "512x512 RGBA"
+  },
+  {
+   "archivo": "gabinete_gamer_vidrio_v1.glb",
+   "tipo": "glb",
+   "sha256": "251b50aff70542b794caaa7e0e025c27c547428d14558f167537f6914f921d86",
+   "bytes": 126772,
+   "origenes": [
+    "/mnt/user-data/uploads/gabinete_gamer_vidrio.glb"
+   ],
+   "variante": 1,
+   "tris": 2756,
+   "nodos": 26,
+   "materiales": [
+    "case_negro_mate",
+    "case_goma",
+    "led_azul",
+    "case_malla_oscura",
+    "case_grafito",
+    "led_violeta",
+    "case_negro_profundo",
+    "vidrio_ahumado",
+    "vidrio_templado",
+    "vidrio_reflejo",
+    "case_tornillo_plata",
+    "fan_marco",
+    "fan_led_front_fan_1",
+    "fan_aspa_front_fan_1",
+    "fan_led_front_fan_2",
+    "fan_aspa_front_fan_2",
+    "fan_led_front_fan_3",
+    "fan_aspa_front_fan_3",
+    "fan_led_rear_fan",
+    "fan_aspa_rear_fan"
+   ],
+   "animaciones": [
+    {
+     "nombre": "ciclo_4s",
+     "duracion": 4.0,
+     "canales": 4,
+     "nodos": [
+      "front_fan_1",
+      "front_fan_2",
+      "front_fan_3",
+      "rear_fan"
+     ]
+    }
+   ],
+   "slots": {
+    "slot_mobo": [
+     -0.02,
+     0.25,
+     -0.104
+    ],
+    "slot_cpu": [
+     -0.06,
+     0.32,
+     -0.096
+    ],
+    "slot_cooler": [
+     -0.06,
+     0.32,
+     -0.09
+    ],
+    "slot_ram_1": [
+     0.01,
+     0.32,
+     -0.096
+    ],
+    "slot_ram_2": [
+     0.02,
+     0.32,
+     -0.096
+    ],
+    "slot_ram_3": [
+     0.03,
+     0.32,
+     -0.096
+    ],
+    "slot_ram_4": [
+     0.04,
+     0.32,
+     -0.096
+    ],
+    "slot_gpu": [
+     0.0,
+     0.22,
+     -0.096
+    ],
+    "slot_psu": [
+     -0.03,
+     0.045,
+     -0.02
+    ],
+    "slot_ssd": [
+     -0.07,
+     0.24,
+     -0.1
+    ]
+   },
+   "bbox_min": [
+    -0.1502,
+    0.0,
+    -0.12
+   ],
+   "bbox_max": [
+    0.15,
+    0.4418,
+    0.1203
+   ]
+  },
+  {
+   "archivo": "gabinete_gamer_vidrio_v2.glb",
+   "tipo": "glb",
+   "sha256": "fcbb7d7c516bb807db3a9a1405e0136927f4898f3df378dcb27aef5bc2c02249",
+   "bytes": 135524,
+   "origenes": [
+    "/mnt/user-data/uploads/gabinete_gamer_vidrio_1.glb"
+   ],
+   "variante": 2,
+   "tris": 3480,
+   "nodos": 19,
+   "materiales": [
+    "negro_mate",
+    "grafito",
+    "malla_negra",
+    "vidrio_ahumado",
+    "led_violeta",
+    "vidrio_templado",
+    "buje_grafito",
+    "led_azul",
+    "aspa_oscura",
+    "led_indigo"
+   ],
+   "animaciones": [
+    {
+     "nombre": "ciclo_4s",
+     "duracion": 4.0,
+     "canales": 4,
+     "nodos": [
+      "front_fan_1",
+      "front_fan_2",
+      "front_fan_3",
+      "rear_fan"
+     ]
+    }
+   ],
+   "slots": {
+    "slot_mobo": [
+     -0.04,
+     0.27,
+     -0.108
+    ],
+    "slot_cpu": [
+     -0.07,
+     0.32,
+     -0.0955
+    ],
+    "slot_cooler": [
+     -0.07,
+     0.32,
+     -0.0919
+    ],
+    "slot_gpu": [
+     0.12,
+     0.27,
+     -0.063
+    ],
+    "slot_psu": [
+     -0.05,
+     0.025,
+     -0.108
+    ],
+    "slot_ssd": [
+     -0.07,
+     0.24,
+     -0.0985
+    ],
+    "slot_ram_1": [
+     0.01,
+     0.25,
+     -0.098
+    ],
+    "slot_ram_2": [
+     0.025,
+     0.25,
+     -0.098
+    ],
+    "slot_ram_3": [
+     0.04,
+     0.25,
+     -0.098
+    ],
+    "slot_ram_4": [
+     0.055,
+     0.25,
+     -0.098
+    ]
+   },
+   "bbox_min": [
+    -0.2,
+    0.0,
+    -0.135
+   ],
+   "bbox_max": [
+    0.2,
+    0.456,
+    0.1405
+   ]
+  }
+ ],
+ "encaje": {}
+}

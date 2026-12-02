@@ -1,0 +1,317 @@
+[
+  {
+    "id": "1",
+    "nombre": "Laptop IdeaPad 15.6 pulgadas",
+    "marca": "Lenovo",
+    "categoria": "Laptops",
+    "precio": "2299.00",
+    "stock": "8",
+    "imagen": "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "2",
+    "nombre": "Laptop VivoBook 14 pulgadas",
+    "marca": "ASUS",
+    "categoria": "Laptops",
+    "precio": "1899.00",
+    "stock": "5",
+    "imagen": "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "3",
+    "nombre": "Procesador Ryzen 5 5600",
+    "marca": "AMD",
+    "categoria": "Procesadores",
+    "precio": "489.90",
+    "stock": "12",
+    "imagen": "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "4",
+    "nombre": "Procesador Core i5 12400F",
+    "marca": "Intel",
+    "categoria": "Procesadores",
+    "precio": "629.00",
+    "stock": "7",
+    "imagen": "https://images.unsplash.com/photo-1591488320449-011701bb6704?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "5",
+    "nombre": "Tarjeta de video GeForce RTX 4060",
+    "marca": "MSI",
+    "categoria": "Tarjetas de video",
+    "precio": "1399.00",
+    "stock": "4",
+    "imagen": "https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "6",
+    "nombre": "Tarjeta de video Radeon RX 7600",
+    "marca": "Gigabyte",
+    "categoria": "Tarjetas de video",
+    "precio": "1299.00",
+    "stock": "3",
+    "imagen": "https://images.unsplash.com/photo-1587202372634-32705e3bf49c?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "7",
+    "nombre": "Memoria RAM DDR4 16 GB",
+    "marca": "Kingston",
+    "categoria": "Memorias RAM",
+    "precio": "149.90",
+    "stock": "18",
+    "imagen": "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "8",
+    "nombre": "Memoria RAM DDR5 32 GB",
+    "marca": "Corsair",
+    "categoria": "Memorias RAM",
+    "precio": "389.00",
+    "stock": "9",
+    "imagen": "https://images.unsplash.com/photo-1591488320449-011701bb6704?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "9",
+    "nombre": "Unidad SSD NVMe 1 TB",
+    "marca": "Western Digital",
+    "categoria": "Almacenamiento",
+    "precio": "329.90",
+    "stock": "11",
+    "imagen": "https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "10",
+    "nombre": "Unidad SSD SATA 480 GB",
+    "marca": "Kingston",
+    "categoria": "Almacenamiento",
+    "precio": "159.00",
+    "stock": "14",
+    "imagen": "https://images.unsplash.com/photo-1587202372634-32705e3bf49c?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "11",
+    "nombre": "Placa madre B550M",
+    "marca": "ASUS",
+    "categoria": "Placas madre",
+    "precio": "459.00",
+    "stock": "6",
+    "imagen": "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "12",
+    "nombre": "Placa madre B760M",
+    "marca": "Gigabyte",
+    "categoria": "Placas madre",
+    "precio": "579.00",
+    "stock": "5",
+    "imagen": "https://images.unsplash.com/photo-1591488320449-011701bb6704?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "13",
+    "nombre": "Fuente de poder 650 W 80 Plus Bronze",
+    "marca": "Cooler Master",
+    "categoria": "Fuentes de poder",
+    "precio": "299.00",
+    "stock": "8",
+    "imagen": "https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "14",
+    "nombre": "Fuente de poder 750 W 80 Plus Gold",
+    "marca": "Corsair",
+    "categoria": "Fuentes de poder",
+    "precio": "469.00",
+    "stock": "4",
+    "imagen": "https://images.unsplash.com/photo-1587202372634-32705e3bf49c?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "15",
+    "nombre": "Case Gamer con panel lateral",
+    "marca": "Antryx",
+    "categoria": "Cases",
+    "precio": "279.00",
+    "stock": "7",
+    "imagen": "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "16",
+    "nombre": "Case Micro ATX",
+    "marca": "DeepCool",
+    "categoria": "Cases",
+    "precio": "219.00",
+    "stock": "6",
+    "imagen": "https://images.unsplash.com/photo-1591488320449-011701bb6704?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "17",
+    "nombre": "Monitor IPS 24 pulgadas Full HD",
+    "marca": "LG",
+    "categoria": "Monitores",
+    "precio": "649.00",
+    "stock": "5",
+    "imagen": "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "18",
+    "nombre": "Monitor Gamer 27 pulgadas 165 Hz",
+    "marca": "AOC",
+    "categoria": "Monitores",
+    "precio": "1099.00",
+    "stock": "3",
+    "imagen": "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "19",
+    "nombre": "Teclado mecánico RGB",
+    "marca": "Redragon",
+    "categoria": "Periféricos",
+    "precio": "189.00",
+    "stock": "10",
+    "imagen": "https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "20",
+    "nombre": "Mouse Gamer 7200 DPI",
+    "marca": "Logitech",
+    "categoria": "Periféricos",
+    "precio": "119.90",
+    "stock": "15",
+    "imagen": "https://images.unsplash.com/photo-1587202372634-32705e3bf49c?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "21",
+    "nombre": "Laptop Aspire 5 Core i5",
+    "marca": "Acer",
+    "categoria": "Laptops",
+    "precio": "2499.00",
+    "stock": "4",
+    "imagen": "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "22",
+    "nombre": "Procesador Ryzen 7 5700X",
+    "marca": "AMD",
+    "categoria": "Procesadores",
+    "precio": "799.00",
+    "stock": "6",
+    "imagen": "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "23",
+    "nombre": "Tarjeta de video GeForce RTX 3060",
+    "marca": "ASUS",
+    "categoria": "Tarjetas de video",
+    "precio": "1199.00",
+    "stock": "2",
+    "imagen": "https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "24",
+    "nombre": "Memoria RAM DDR4 8 GB",
+    "marca": "Crucial",
+    "categoria": "Memorias RAM",
+    "precio": "89.90",
+    "stock": "20",
+    "imagen": "https://images.unsplash.com/photo-1591488320449-011701bb6704?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "25",
+    "nombre": "Unidad SSD NVMe 500 GB",
+    "marca": "Kingston",
+    "categoria": "Almacenamiento",
+    "precio": "199.00",
+    "stock": "13",
+    "imagen": "https://images.unsplash.com/photo-1587202372634-32705e3bf49c?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "26",
+    "nombre": "Placa madre A520M",
+    "marca": "MSI",
+    "categoria": "Placas madre",
+    "precio": "329.00",
+    "stock": "7",
+    "imagen": "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "27",
+    "nombre": "Fuente de poder 550 W 80 Plus Bronze",
+    "marca": "EVGA",
+    "categoria": "Fuentes de poder",
+    "precio": "249.00",
+    "stock": "9",
+    "imagen": "https://images.unsplash.com/photo-1591488320449-011701bb6704?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "28",
+    "nombre": "Case ATX con 3 ventiladores",
+    "marca": "Cougar",
+    "categoria": "Cases",
+    "precio": "349.00",
+    "stock": "5",
+    "imagen": "https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "29",
+    "nombre": "Monitor LED 22 pulgadas Full HD",
+    "marca": "Samsung",
+    "categoria": "Monitores",
+    "precio": "499.00",
+    "stock": "6",
+    "imagen": "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "30",
+    "nombre": "Audifonos Gamer con microfono",
+    "marca": "HyperX",
+    "categoria": "Periféricos",
+    "precio": "229.00",
+    "stock": "8",
+    "imagen": "https://images.unsplash.com/photo-1587202372634-32705e3bf49c?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "31",
+    "nombre": "Laptop TUF Gaming Ryzen 7",
+    "marca": "ASUS",
+    "categoria": "Laptops",
+    "precio": "3899.00",
+    "stock": "2",
+    "imagen": "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "32",
+    "nombre": "Procesador Core i7 12700",
+    "marca": "Intel",
+    "categoria": "Procesadores",
+    "precio": "1199.00",
+    "stock": "3",
+    "imagen": "https://images.unsplash.com/photo-1591488320449-011701bb6704?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "33",
+    "nombre": "Tarjeta de video GeForce RTX 4070",
+    "marca": "Gigabyte",
+    "categoria": "Tarjetas de video",
+    "precio": "2499.00",
+    "stock": "2",
+    "imagen": "https://images.unsplash.com/photo-1587202372634-32705e3bf49c?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "34",
+    "nombre": "Memoria RAM DDR5 16 GB",
+    "marca": "Corsair",
+    "categoria": "Memorias RAM",
+    "precio": "219.00",
+    "stock": "10",
+    "imagen": "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=500&auto=format&fit=crop&q=80"
+  },
+  {
+    "id": "35",
+    "nombre": "Unidad SSD NVMe 2 TB",
+    "marca": "Western Digital",
+    "categoria": "Almacenamiento",
+    "precio": "599.00",
+    "stock": "4",
+    "imagen": "https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?w=500&auto=format&fit=crop&q=80"
+  }
+]

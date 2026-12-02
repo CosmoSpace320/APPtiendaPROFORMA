@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/brand_obsidian">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnOrderDetailBack"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:text="Volver"
+            android:textAllCaps="false"
+            app:backgroundTint="@color/brand_surface"
+            app:cornerRadius="14dp" />
+
+        <TextView
+            android:id="@+id/tvOrderDetailCode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:textColor="@color/brand_text_primary"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvOrderDetailStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textColor="@color/brand_cyan" />
+
+        <ImageView
+            android:id="@+id/ivOrderPaymentConfirmed"
+            android:layout_width="132dp"
+            android:layout_height="96dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="8dp"
+            android:contentDescription="Pago confirmado"
+            android:scaleType="fitCenter"
+            android:src="@drawable/illus_pago_confirmado"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tvOrderDetailCreated"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/brand_text_secondary"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tvOrderDetailError"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textColor="@color/danger_rose"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRetryOrderDetail"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:text="Reintentar"
+            android:textAllCaps="false"
+            android:visibility="gone"
+            app:backgroundTint="@color/brand_blue"
+            app:cornerRadius="14dp" />
+
+        <TextView
+            android:id="@+id/tvOrderDetailProducts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textColor="@color/brand_text_primary" />
+
+        <TextView
+            android:id="@+id/tvOrderDetailTotal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:fontFeatureSettings="tnum"
+            android:textColor="@color/brand_cyan"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvOrderRejectionReason"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textColor="@color/danger_rose"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/ivOrderVoucher"
+            android:layout_width="match_parent"
+            android:layout_height="340dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/welcome_component_card"
+            android:contentDescription="Voucher Yape del pedido"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnResubmitVoucher"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="16dp"
+            android:text="Volver a subir comprobante Yape"
+            android:textAllCaps="false"
+            android:visibility="gone"
+            app:backgroundTint="@color/brand_blue"
+            app:cornerRadius="14dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCancelOrder"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="10dp"
+            android:text="Cancelar pedido"
+            android:textAllCaps="false"
+            android:visibility="gone"
+            app:backgroundTint="@color/danger_rose"
+            app:cornerRadius="14dp" />
+
+        <LinearLayout
+            android:id="@+id/layoutAdminOrderState"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <Spinner
+                android:id="@+id/spAdminOrderState"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:background="@drawable/welcome_component_card" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnUpdateOrderState"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="8dp"
+                android:text="Actualizar estado"
+                android:textAllCaps="false"
+                app:backgroundTint="@color/admin_emerald"
+                app:cornerRadius="14dp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

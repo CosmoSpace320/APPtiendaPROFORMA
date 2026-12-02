@@ -1,0 +1,1210 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const canvas = document.getElementById('canvas');
+const params = new URLSearchParams(location.search);
+const assetRoot = new URL('../', location.href).href;
+let reduceMotion = params.get('reduceMotion') === '1';
+const mode = params.get('mode') || 'single';
+const singleModel = params.get('model');
+const rotationSpeed = Number(params.get('rotationSpeed') || '0') * Math.PI / 180;
+const bridge = window.AndroidBridge;
+const loader = new GLTFLoader();
+const gltfCache = new Map();
+const clock = new THREE.Clock();
+const activeAnimations = new Set();
+const slotRevisions = new Map();
+const ghostRevisions = new Map();
+const ghostSlots = new Set();
+const requiredGhostSlots = new Set(['placa', 'cpu', 'ram', 'gpu', 'ssd', 'psu']);
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const tempPosition = new THREE.Vector3();
+const cameraTarget = new THREE.Vector3(0, 0.22, -0.02);
+let renderer;
+let scene;
+let camera;
+let stageRoot;
+let tableMesh;
+let deskMesh;
+let caseRoot;
+let manifest;
+let selectedSlot = null;
+let outlineNodes = [];
+let animationFrame = 0;
+let visible = true;
+let pointerDown = null;
+const pointers = new Map();
+let pinchDistance = 0;
+let dragging = false;
+let singleRoot = null;
+let motionTime = 0;
+let modelMotion = [];
+let modelMixer = null;
+let mixerRoot = null;
+let modelClips = [];
+let modelLoaded = false;
+let sceneReadyNotified = false;
+let viewMode = 'free';
+let orbitRadius = 1.2;
+let orbitPhi = 0.6;
+let orbitTheta = 1.1;
+let caseRevision = 0;
+let finalShowcase = false;
+let cameraTransition = null;
+
+function emit(type, payload = {}) {
+  if (!bridge || typeof bridge.onEvent !== 'function') return;
+  bridge.onEvent(JSON.stringify({ type, ...payload }));
+}
+
+function emitPartError(slot, path, error) {
+  emit('partError', {
+    slot,
+    path: path || '',
+    msg: error?.message || String(error || 'No se pudo cargar el componente.')
+  });
+}
+
+function loadGltf(path) {
+  const assetPath = path.replace(/^3d\//, '');
+  const url = new URL(assetPath, assetRoot).href;
+  if (gltfCache.has(url)) return gltfCache.get(url);
+  const promise = new Promise((resolve, reject) => {
+    loader.load(
+      url,
+      (gltf) => {
+        requestRender();
+        resolve(gltf);
+      },
+      undefined,
+      (error) => {
+        gltfCache.delete(url);
+        reject(error);
+      }
+    );
+  });
+  gltfCache.set(url, promise);
+  return promise;
+}
+
+function loadAsset(path) {
+  return loadGltf(path).then((gltf) => {
+    const clone = gltf.scene.clone(true);
+    requestRender();
+    return clone;
+  });
+}
+
+function easeOut(value) {
+  const x1 = 0.23, y1 = 1, x2 = 0.32, y2 = 1;
+  const cx = 3 * x1;
+  const bx = 3 * (x2 - x1) - cx;
+  const ax = 1 - cx - bx;
+  const cy = 3 * y1;
+  const by = 3 * (y2 - y1) - cy;
+  const ay = 1 - cy - by;
+  let t = value;
+  for (let i = 0; i < 6; i += 1) {
+    const error = ((ax * t + bx) * t + cx) * t - value;
+    const derivative = (3 * ax * t + 2 * bx) * t + cx;
+    if (Math.abs(error) < 1e-5 || Math.abs(derivative) < 1e-6) break;
+    t -= error / derivative;
+  }
+  return ((ay * t + by) * t + cy) * t;
+}
+
+function requestRender() {
+  if (!visible || animationFrame) return;
+  animationFrame = requestAnimationFrame(renderFrame);
+}
+
+function renderFrame(now) {
+  animationFrame = 0;
+  if (!visible || !renderer) return;
+  const delta = Math.min(clock.getDelta(), 0.05);
+  motionTime += delta;
+  if (!reduceMotion && rotationSpeed !== 0 && singleRoot) {
+    singleRoot.rotation.y += rotationSpeed * delta;
+  }
+  if (!reduceMotion && finalShowcase && caseRoot) {
+    caseRoot.rotation.y += 0.16 * delta;
+  }
+  const deskOpacityChanging = updateDeskOpacity();
+  if (!reduceMotion) {
+    if (modelMixer) modelMixer.update(delta);
+    else updateModelMotion(motionTime);
+  }
+
+  for (const animation of [...activeAnimations]) {
+    const raw = Math.min((now - animation.startedAt) / animation.duration, 1);
+    animation.update(easeOut(raw));
+    if (raw === 1) activeAnimations.delete(animation);
+  }
+  renderer.render(scene, camera);
+  if (modelLoaded && !sceneReadyNotified) {
+    sceneReadyNotified = true;
+    if (typeof bridge?.onSceneReady === 'function') bridge.onSceneReady();
+    else emit('sceneReady');
+  }
+  if (
+    activeAnimations.size > 0 ||
+    deskOpacityChanging ||
+    (!reduceMotion &&
+      (rotationSpeed !== 0 && singleRoot || modelMixer || modelMotion.length > 0 ||
+        finalShowcase))
+  ) {
+    requestRender();
+  }
+}
+
+function resize() {
+  if (!renderer || !camera) return;
+  const width = Math.max(1, canvas.clientWidth);
+  const height = Math.max(1, canvas.clientHeight);
+  renderer.setSize(width, height, false);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  requestRender();
+}
+
+function animate(duration, update, finish) {
+  if (reduceMotion || duration <= 0) {
+    update(1);
+    if (finish) finish();
+    requestRender();
+    return;
+  }
+  const animation = {
+    startedAt: performance.now(),
+    duration,
+    update: (progress) => {
+      update(progress);
+      if (progress === 1 && finish) finish();
+    }
+  };
+  activeAnimations.add(animation);
+  requestRender();
+  return animation;
+}
+
+function addEnvironment() {
+  scene = new THREE.Scene();
+  scene.background = null;
+  camera = new THREE.PerspectiveCamera(30, 1, 0.01, 50);
+  camera.position.set(0.52, 0.46, 0.78);
+  camera.lookAt(cameraTarget);
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 1.35));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
+  keyLight.position.set(2.5, 4, 3);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  scene.add(keyLight);
+
+  tableMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(2.4, 0.08, 1.8),
+    new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 })
+  );
+  tableMesh.position.set(0, -0.1, 0);
+  tableMesh.visible = false;
+  tableMesh.receiveShadow = true;
+  scene.add(tableMesh);
+  deskMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.4, 1.8),
+    new THREE.ShadowMaterial({ color: 0x64748b, opacity: 0.28, transparent: true })
+  );
+  deskMesh.rotation.x = -Math.PI / 2;
+  deskMesh.position.y = 0;
+  deskMesh.receiveShadow = true;
+  deskMesh.visible = false;
+  scene.add(deskMesh);
+  stageRoot = new THREE.Group();
+  scene.add(stageRoot);
+}
+
+function slotPosition(slot, index = 0) {
+  return slotPositionInRoot(caseRoot, slot, index);
+}
+
+function slotPositionInRoot(root, slot, index = 0) {
+  const definition = manifest?.slots?.[slot];
+  const anchorName = definition?.anchors?.[index] || definition?.anchor;
+  const anchor = anchorName ? root?.getObjectByName(anchorName) : null;
+  if (!anchor || !root) return null;
+  root.updateMatrixWorld(true);
+  anchor.getWorldPosition(tempPosition);
+  return root.worldToLocal(tempPosition.clone());
+}
+
+function normalizeSlot(slot) {
+  if (slot === 'mobo') return 'placa';
+  if (slot === 'storage') return 'ssd';
+  return slot;
+}
+
+function removeGhost(slot) {
+  const ghost = caseRoot?.getObjectByName(`ghost_${slot}`);
+  if (!ghost) return;
+  ghost.parent?.remove(ghost);
+  ghost.traverse((node) => {
+    if (node.userData.ghostOutline) {
+      node.geometry.dispose();
+      node.material.dispose();
+    } else if (node.userData.ghostMaterial) {
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      materials.forEach((material) => material.dispose());
+    }
+  });
+}
+
+function addRequiredGhost(slot) {
+  if (!requiredGhostSlots.has(slot)) return;
+  ghostSlots.add(slot);
+  removeGhost(slot);
+  void showGhost(slot);
+}
+
+async function showGhost(slot) {
+  if (!caseRoot || !manifest?.slots?.[slot] || !ghostSlots.has(slot) ||
+      caseRoot.getObjectByName(`ghost_${slot}`)) return;
+  const revision = (ghostRevisions.get(slot) || 0) + 1;
+  ghostRevisions.set(slot, revision);
+  const path = variantPath(slot, 'default');
+  if (!path) {
+    emitPartError(slot, '', 'No existe un modelo guía para esta ranura.');
+    return;
+  }
+  try {
+    const template = await loadAsset(path);
+    if (!caseRoot || !ghostSlots.has(slot) ||
+        ghostRevisions.get(slot) !== revision ||
+        caseRoot.getObjectByName(`ghost_${slot}`)) return;
+    const position = slotPosition(slot, 0);
+    if (!position) return;
+    const ghost = SkeletonUtils.clone(template);
+    ghost.name = `ghost_${slot}`;
+    ghost.userData.slot = slot;
+    placePart(ghost, slot, 'default', position);
+    ghost.traverse((node) => {
+      if (!node.isMesh) return;
+      node.userData.slot = slot;
+      const sourceMaterials = Array.isArray(node.material) ? node.material : [node.material];
+      const materials = sourceMaterials.map(() => new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        emissive: 0xc2410c,
+        emissiveIntensity: 0.16,
+        transparent: true,
+        opacity: 0.16,
+        depthWrite: false
+      }));
+      node.material = Array.isArray(node.material) ? materials : materials[0];
+      node.userData.ghostMaterial = true;
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(node.geometry, 20),
+        new THREE.LineBasicMaterial({
+          color: 0xf97316,
+          transparent: true,
+          opacity: 0.9,
+          depthWrite: false
+        })
+      );
+      edges.name = '__ghost_outline';
+      edges.userData.ghostOutline = true;
+      edges.renderOrder = 2;
+      node.add(edges);
+    });
+    caseRoot.add(ghost);
+    requestRender();
+  } catch (error) {
+    if (ghostSlots.has(slot) && ghostRevisions.get(slot) === revision) {
+      emitPartError(slot, path, error);
+    }
+  }
+}
+
+function setGhostSlots(ghostList) {
+  const requested = new Set(
+    (Array.isArray(ghostList) ? ghostList : [])
+      .map(normalizeSlot)
+      .filter((slot) => requiredGhostSlots.has(slot) && manifest?.slots?.[slot])
+  );
+  for (const slot of ghostSlots) {
+    if (!requested.has(slot)) {
+      ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
+      removeGhost(slot);
+    }
+  }
+  ghostSlots.clear();
+  for (const slot of requested) {
+    ghostSlots.add(slot);
+    const installed = slot === 'ram'
+      ? caseRoot?.getObjectByName('part_ram_1')
+      : caseRoot?.getObjectByName(`part_${slot}`);
+    if (installed) {
+      ghostSlots.delete(slot);
+      removeGhost(slot);
+    } else {
+      void showGhost(slot);
+    }
+  }
+  requestRender();
+}
+
+function removeOutline() {
+  for (const node of outlineNodes) {
+    if (node.parent) node.parent.remove(node);
+    node.geometry.dispose();
+    node.material.dispose();
+  }
+  outlineNodes = [];
+  selectedSlot = null;
+}
+
+function addOutline(root, color = 0x2ed18b) {
+  removeOutline();
+  if (!root) return;
+  selectedSlot = root.userData.slot || null;
+  root.traverse((node) => {
+    if (!node.isMesh) return;
+    const shell = new THREE.Mesh(
+      node.geometry.clone(),
+      new THREE.MeshBasicMaterial({ color, side: THREE.BackSide })
+    );
+    shell.name = '__outline';
+    shell.scale.multiplyScalar(1.035);
+    node.add(shell);
+    outlineNodes.push(shell);
+  });
+  requestRender();
+}
+
+function variantPath(slot, variant) {
+  return resolveVariant(slot, variant)?.path || null;
+}
+
+function resolveVariant(slot, variant) {
+  const definition = manifest?.slots?.[slot];
+  if (!definition) return null;
+  const variants = definition.variants || {};
+  const requested = variant == null ? 'default' : String(variant);
+  const requestedValue = variants[requested] || null;
+  const value = requestedValue || variants.default;
+  const path = typeof value === 'string' ? value : value?.file || value?.path || null;
+  if (!path) return null;
+  return {
+    path,
+    variant: requestedValue ? requested : 'default',
+    fallback: !requestedValue && requested !== 'default'
+  };
+}
+
+function variantTransform(slot, variant) {
+  const variants = manifest?.slots?.[slot]?.variants || {};
+  const value = variants[variant] || variants.default;
+  return value && typeof value === 'object' ? value : null;
+}
+
+function placePart(part, slot, variant, position) {
+  const transform = variantTransform(slot, variant);
+  const scale = transform?.scale || [1, 1, 1];
+  const rotation = transform?.rotation || [0, 0, 0];
+  const offset = [...(transform?.offset || [0, 0, 0])];
+  if (slot === 'gpu' && caseRoot?.userData.caseVariant === 'gamer_vidrio') {
+    offset[0] = 0;
+    offset[1] = -0.04;
+  }
+  part.position.set(
+    position.x + offset[0],
+    position.y + offset[1],
+    position.z + offset[2]
+  );
+  part.rotation.set(rotation[0], rotation[1], rotation[2]);
+  part.scale.set(scale[0], scale[1], scale[2]);
+}
+
+function configureCaseSkeleton(root) {
+  root.traverse((node) => {
+    if (!node.isMesh) return;
+    node.castShadow = false;
+    node.receiveShadow = true;
+    const source = Array.isArray(node.material) ? node.material : [node.material];
+    const materials = source.map(() => new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      transparent: true,
+      opacity: 0.30,
+      roughness: 0.72,
+      metalness: 0.08,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    }));
+    node.material = Array.isArray(node.material) ? materials : materials[0];
+    node.userData.caseMaterial = true;
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(node.geometry, 18),
+      new THREE.LineBasicMaterial({
+        color: 0x94a3b8,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false
+      })
+    );
+    edges.userData.caseOutline = true;
+    edges.renderOrder = 1;
+    node.add(edges);
+  });
+}
+
+function disposeCaseMaterialCopies(root) {
+  root.traverse((node) => {
+    if (node.userData.ghostOutline || node.userData.caseOutline) {
+      node.geometry.dispose();
+      node.material.dispose();
+    } else if (node.userData.ghostMaterial || node.userData.caseMaterial) {
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      materials.forEach((material) => material.dispose());
+    }
+  });
+}
+
+async function setCase(variant = null) {
+  if (!caseRoot || !manifest?.case) return;
+  const revision = ++caseRevision;
+  const selectedVariant = variant || 'default';
+  const casePath = manifest.case.variants?.[selectedVariant] || manifest.case.file;
+  try {
+    const template = await loadAsset(casePath);
+    if (revision !== caseRevision) return;
+    const nextRoot = SkeletonUtils.clone(template);
+    nextRoot.name = 'gabinete';
+    const priorRoot = caseRoot;
+    const installedParts = priorRoot.children.filter((child) => child.userData.slot);
+    installedParts.forEach((part) => priorRoot.remove(part));
+    nextRoot.rotation.copy(priorRoot.rotation);
+    nextRoot.traverse((node) => {
+      if (node.isMesh) {
+        node.castShadow = true;
+        node.receiveShadow = true;
+      }
+      if (node.name === 'glass_panel') {
+        node.visible = true;
+        const materials = Array.isArray(node.material) ? node.material : [node.material];
+        materials.forEach((material) => {
+          material.transparent = true;
+          material.opacity = 0.22;
+          material.blending = THREE.NormalBlending;
+          material.depthWrite = false;
+          material.needsUpdate = true;
+        });
+      }
+      if (node.name === 'shroud_window') node.visible = true;
+    });
+    if (selectedVariant === 'default') configureCaseSkeleton(nextRoot);
+    stopModelMixer();
+    stageRoot.remove(priorRoot);
+    caseRoot = nextRoot;
+    caseRoot.userData.caseVariant = selectedVariant;
+    stageRoot.add(caseRoot);
+    installedParts.forEach((part) => {
+      const slot = part.userData.slot;
+      const ramIndex = part.name.match(/^part_ram_(\d+)$/);
+      const anchorIndex = Number(part.userData.anchorIndex) ||
+        (ramIndex ? Number(ramIndex[1]) - 1 : 0);
+      const position = slotPositionInRoot(nextRoot, slot, anchorIndex);
+      if (position) {
+        if (slot === 'ssd' && anchorIndex > 0) position.x += 0.075;
+        part.userData.anchorIndex = anchorIndex;
+        placePart(part, slot, part.userData.variant || 'default', position);
+      } else {
+        emitPartError(slot, '', `No se encontró el ancla al cambiar de gabinete.`);
+      }
+      caseRoot.add(part);
+    });
+    disposeCaseMaterialCopies(priorRoot);
+    modelClips = template.animations || [];
+    mixerRoot = caseRoot;
+    if (modelClips.length > 0 && !reduceMotion) startModelMixer();
+    ghostSlots.forEach((slot) => {
+      removeGhost(slot);
+      void showGhost(slot);
+    });
+    requestRender();
+  } catch (error) {
+    emitPartError('case', casePath, error);
+  }
+}
+
+function configureSolidPart(part, slot) {
+  part.traverse((node) => {
+    if (!node.isMesh) return;
+    node.castShadow = true;
+    node.userData.slot = slot;
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    materials.forEach((material) => {
+      material.transparent = false;
+      material.opacity = 1;
+      material.depthWrite = true;
+      material.needsUpdate = true;
+    });
+  });
+}
+
+function emitPartMounted(part, slot, path) {
+  emit('partMounted', {
+    slot,
+    variant: part.userData.variant || 'default',
+    path,
+    position: part.position.toArray(),
+    rotation: [part.rotation.x, part.rotation.y, part.rotation.z],
+    scale: part.scale.toArray()
+  });
+}
+
+function clearSlot(slot) {
+  const revision = (slotRevisions.get(slot) || 0) + 1;
+  slotRevisions.set(slot, revision);
+  ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
+  removeGhost(slot);
+
+  const names = slot === 'ram'
+    ? ['part_ram_1', 'part_ram_2', 'part_ram_3', 'part_ram_4']
+    : slot === 'ssd'
+      ? ['part_ssd', 'part_ssd_extra']
+      : [`part_${slot}`];
+  names.forEach((name) => {
+    const installed = caseRoot?.getObjectByName(name);
+    if (installed) installed.parent?.remove(installed);
+  });
+  if (selectedSlot === slot) removeOutline();
+  requestRender();
+  return revision;
+}
+
+async function loadSlotTemplate(slot, variant, revision) {
+  const requested = resolveVariant(slot, variant);
+  if (!requested) {
+    emitPartError(slot, String(variant || ''), 'No existe esa variante en parts_manifest.json.');
+    return null;
+  }
+  if (requested.fallback) {
+    emit('partFallback', { slot, variant: String(variant), path: requested.path });
+  }
+
+  try {
+    const template = await loadAsset(requested.path);
+    if (slotRevisions.get(slot) !== revision) return null;
+    return { template, variant: requested.variant, path: requested.path };
+  } catch (error) {
+    if (slotRevisions.get(slot) !== revision) return null;
+    const fallback = resolveVariant(slot, 'default');
+    if (!fallback || fallback.path === requested.path) {
+      emitPartError(slot, requested.path, error);
+      return null;
+    }
+
+    emit('partFallback', { slot, variant: String(variant), path: fallback.path });
+    try {
+      const template = await loadAsset(fallback.path);
+      if (slotRevisions.get(slot) !== revision) return null;
+      return { template, variant: fallback.variant, path: fallback.path };
+    } catch (fallbackError) {
+      if (slotRevisions.get(slot) === revision) {
+        emitPartError(slot, fallback.path, fallbackError);
+      }
+      return null;
+    }
+  }
+}
+
+async function setPart(slot, variant) {
+  slot = normalizeSlot(slot);
+  if (!caseRoot) {
+    emitPartError(slot, '', 'El gabinete todavía no está disponible.');
+    return;
+  }
+  if (!manifest?.slots?.[slot]) {
+    emitPartError(slot, '', 'La ranura no existe en parts_manifest.json.');
+    return;
+  }
+  if (slot === 'ram') {
+    return setRamVariants(variant == null ? [] : [String(variant)]);
+  }
+  if (slot === 'ssd') {
+    return setStorageVariants(variant == null ? [] : [String(variant)]);
+  }
+
+  const wasSelected = selectedSlot === slot;
+  const revision = clearSlot(slot);
+  if (variant == null) {
+    if (requiredGhostSlots.has(slot)) {
+      ghostSlots.add(slot);
+      void showGhost(slot);
+    }
+    return;
+  }
+  ghostSlots.delete(slot);
+  const loaded = await loadSlotTemplate(slot, variant, revision);
+  if (revision !== slotRevisions.get(slot)) return;
+  if (!loaded) {
+    addRequiredGhost(slot);
+    return;
+  }
+  const position = slotPosition(slot);
+  if (!position) {
+    emitPartError(slot, loaded.path, `No se encontró el ancla para ${slot}.`);
+    addRequiredGhost(slot);
+    return;
+  }
+  const part = SkeletonUtils.clone(loaded.template);
+  part.name = `part_${slot}`;
+  part.userData.slot = slot;
+  part.userData.variant = loaded.variant;
+  placePart(part, slot, loaded.variant, position);
+  configureSolidPart(part, slot);
+  caseRoot.add(part);
+  emitPartMounted(part, slot, loaded.path);
+  if (wasSelected) addOutline(part);
+  requestRender();
+}
+
+async function setRamVariants(variants) {
+  if (!caseRoot) return;
+  const revision = clearSlot('ram');
+  const selected = (Array.isArray(variants) ? variants : [])
+    .map((variant) => String(variant))
+    .slice(0, 2);
+  if (selected.length === 0) {
+    addRequiredGhost('ram');
+    return;
+  }
+  ghostSlots.delete('ram');
+  const loaded = await Promise.all(
+    selected.map((variant) => loadSlotTemplate('ram', variant, revision))
+  );
+  if (revision !== slotRevisions.get('ram')) return;
+  loaded.forEach((entry, index) => {
+    if (!entry || revision !== slotRevisions.get('ram')) return;
+    const position = slotPosition('ram', index);
+    if (!position) {
+      emitPartError('ram', entry.path, `No se encontró el ancla slot_ram_${index + 1}.`);
+      return;
+    }
+    const module = SkeletonUtils.clone(entry.template);
+    module.name = `part_ram_${index + 1}`;
+    module.userData.slot = 'ram';
+    module.userData.variant = entry.variant;
+    module.userData.anchorIndex = index;
+    placePart(module, 'ram', entry.variant, position);
+    configureSolidPart(module, 'ram');
+    caseRoot.add(module);
+    emitPartMounted(module, 'ram', entry.path);
+  });
+  if (!loaded.some(Boolean)) addRequiredGhost('ram');
+  requestRender();
+}
+
+async function setStorageVariants(variants) {
+  if (!caseRoot) return;
+  const revision = clearSlot('ssd');
+  const selected = (Array.isArray(variants) ? variants : [])
+    .map((variant) => String(variant))
+    .slice(0, 2);
+  if (selected.length === 0) {
+    addRequiredGhost('ssd');
+    return;
+  }
+  ghostSlots.delete('ssd');
+  const loaded = await Promise.all(
+    selected.map((variant) => loadSlotTemplate('ssd', variant, revision))
+  );
+  if (revision !== slotRevisions.get('ssd')) return;
+  loaded.forEach((entry, index) => {
+    if (!entry || revision !== slotRevisions.get('ssd')) return;
+    const position = slotPosition('ssd');
+    if (!position) {
+      emitPartError('ssd', entry.path, 'No se encontró el ancla para ssd.');
+      return;
+    }
+    if (index > 0) position.x += 0.075;
+    const drive = SkeletonUtils.clone(entry.template);
+    drive.name = index === 0 ? 'part_ssd' : 'part_ssd_extra';
+    drive.userData.slot = 'ssd';
+    drive.userData.variant = entry.variant;
+    drive.userData.anchorIndex = index;
+    placePart(drive, 'ssd', entry.variant, position);
+    configureSolidPart(drive, 'ssd');
+    caseRoot.add(drive);
+    emitPartMounted(drive, 'ssd', entry.path);
+  });
+  if (!loaded.some(Boolean)) addRequiredGhost('ssd');
+  requestRender();
+}
+
+function highlight(slot, color = 0x2ed18b) {
+  removeOutline();
+  if (!slot || !caseRoot) return;
+  const target = slot === 'ram'
+    ? caseRoot.getObjectByName('part_ram_1')
+    : caseRoot.getObjectByName(`part_${slot}`);
+  if (!target) {
+    selectedSlot = slot;
+    requestRender();
+    return;
+  }
+  addOutline(target, color);
+}
+
+function focus(preset = 'general') {
+  const value = manifest?.camara_presets?.[preset] || manifest?.camara_presets?.general;
+  if (!value) return;
+  if (cameraTransition) activeAnimations.delete(cameraTransition);
+  const from = camera.position.clone();
+  const fromTarget = cameraTarget.clone();
+  const toTarget = new THREE.Vector3(...value.target);
+  const toFromTarget = new THREE.Vector3(...value.pos).sub(toTarget);
+  const to = toTarget.clone().add(toFromTarget.multiplyScalar(preset === 'general' ? 1.18 : 1.08));
+  const duration = reduceMotion ? 0 : 450;
+  cameraTransition = animate(duration, (progress) => {
+    camera.position.lerpVectors(from, to, progress);
+    cameraTarget.lerpVectors(fromTarget, toTarget, progress);
+    camera.lookAt(cameraTarget);
+  }, () => {
+    cameraTransition = null;
+    syncOrbitFromCamera();
+  });
+}
+
+function focusSlot(slotName) {
+  focus(normalizeSlot(slotName));
+}
+
+function syncOrbitFromCamera() {
+  const offset = camera.position.clone().sub(cameraTarget);
+  const spherical = new THREE.Spherical().setFromVector3(offset);
+  orbitRadius = Math.max(0.2, spherical.radius);
+  orbitPhi = spherical.phi;
+  orbitTheta = spherical.theta;
+}
+
+function updateCameraOrbit() {
+  camera.position.setFromSphericalCoords(orbitRadius, orbitPhi, orbitTheta).add(cameraTarget);
+  camera.lookAt(cameraTarget);
+}
+
+function updateDeskOpacity() {
+  if (!deskMesh) return false;
+  deskMesh.visible = mode === 'assembler' && finalShowcase;
+  if (tableMesh) tableMesh.visible = deskMesh.visible;
+  if (!deskMesh.visible) return false;
+  const material = deskMesh.material;
+  const targetOpacity = 0.28;
+  if (reduceMotion) {
+    material.opacity = targetOpacity;
+    return false;
+  }
+  material.opacity += (targetOpacity - material.opacity) * 0.18;
+  return Math.abs(targetOpacity - material.opacity) > 0.002;
+}
+
+function setViewMode(nextMode) {
+  if (cameraTransition) activeAnimations.delete(cameraTransition);
+  cameraTransition = null;
+  viewMode = 'free';
+  orbitPhi = THREE.MathUtils.clamp(
+    orbitPhi,
+    0.08,
+    Math.PI * 0.92
+  );
+  updateCameraOrbit();
+  emit('viewMode', { mode: viewMode });
+  requestRender();
+}
+
+function toggleViewMode() {
+  setViewMode('free');
+}
+
+function startFinalShowcase() {
+  if (!caseRoot) return;
+  finalShowcase = !reduceMotion;
+  setViewMode('free');
+  if (tableMesh) tableMesh.visible = true;
+  if (deskMesh) deskMesh.visible = false;
+  focus('general');
+  requestRender();
+}
+
+function clearAssembly() {
+  if (!caseRoot) return;
+  const slots = new Set([
+    ...Object.keys(manifest?.slots || {}),
+    ...slotRevisions.keys()
+  ]);
+  slots.forEach((slot) => {
+    slotRevisions.set(slot, (slotRevisions.get(slot) || 0) + 1);
+  });
+  for (const slot of ghostSlots) {
+    ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
+    removeGhost(slot);
+  }
+  ghostSlots.clear();
+  for (const child of [...caseRoot.children]) {
+    if (child.userData.slot) {
+      caseRoot.remove(child);
+    }
+  }
+  removeOutline();
+  requestRender();
+}
+
+function nearestSlot(object) {
+  let node = object;
+  while (node) {
+    if (node.userData?.slot) return node.userData.slot;
+    node = node.parent;
+  }
+  return null;
+}
+
+function onPointerDown(event) {
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (pointers.size === 2) {
+    const values = [...pointers.values()];
+    pinchDistance = Math.hypot(values[0].x - values[1].x, values[0].y - values[1].y);
+    dragging = true;
+  }
+  pointerDown = {
+    x: event.clientX,
+    y: event.clientY,
+    lastX: event.clientX,
+    lastY: event.clientY
+  };
+  dragging = pointers.size > 1;
+  canvas.setPointerCapture(event.pointerId);
+  event.preventDefault();
+}
+
+function onPointerMove(event) {
+  if (pointers.has(event.pointerId)) {
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  }
+  if (pointers.size === 2) {
+    const values = [...pointers.values()];
+    const distance = Math.hypot(values[0].x - values[1].x, values[0].y - values[1].y);
+    if (pinchDistance > 0) {
+      orbitRadius = THREE.MathUtils.clamp(
+        orbitRadius * (pinchDistance / Math.max(distance, 1)),
+        0.25,
+        3.5
+      );
+      updateCameraOrbit();
+      requestRender();
+    }
+    pinchDistance = distance;
+    event.preventEvent?.();
+    event.preventDefault();
+    return;
+  }
+  if (!pointerDown) return;
+  const dx = event.clientX - pointerDown.lastX;
+  const dy = event.clientY - pointerDown.lastY;
+  pointerDown.lastX = event.clientX;
+  pointerDown.lastY = event.clientY;
+  if (Math.abs(event.clientX - pointerDown.x) + Math.abs(event.clientY - pointerDown.y) > 5) {
+    dragging = true;
+  }
+  if (dragging && caseRoot) {
+    orbitTheta += dx * 0.008;
+    orbitPhi = THREE.MathUtils.clamp(
+      orbitPhi + dy * 0.008,
+      0.08,
+      Math.PI * 0.92
+    );
+    updateCameraOrbit();
+    requestRender();
+  }
+  event.preventDefault();
+}
+
+function onPointerUp(event) {
+  pointers.delete(event.pointerId);
+  if (pointers.size < 2) pinchDistance = 0;
+  if (pointerDown && !dragging && mode === 'assembler') {
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const roots = caseRoot ? [caseRoot] : [];
+    const hit = raycaster.intersectObjects(roots, true)[0];
+    const slot = hit ? nearestSlot(hit.object) : null;
+    if (slot) {
+      highlight(slot);
+      emit('partTapped', { slot });
+    }
+  }
+  pointerDown = null;
+  dragging = false;
+  event.preventDefault();
+}
+
+function installInput() {
+  canvas.addEventListener('pointerdown', onPointerDown, { passive: false });
+  canvas.addEventListener('pointermove', onPointerMove, { passive: false });
+  canvas.addEventListener('pointerup', onPointerUp, { passive: false });
+  canvas.addEventListener('pointercancel', onPointerUp, { passive: false });
+  canvas.addEventListener('wheel', (event) => {
+    orbitRadius = THREE.MathUtils.clamp(
+      orbitRadius * (event.deltaY > 0 ? 1.08 : 0.92),
+      0.25,
+      3.5
+    );
+    updateCameraOrbit();
+    requestRender();
+    event.preventDefault();
+  }, { passive: false });
+}
+
+async function startAssembler() {
+  const response = await fetch(new URL('../parts_manifest.json', location.href));
+  if (!response.ok) throw new Error('No se pudo leer parts_manifest.json');
+  manifest = await response.json();
+  const gltf = await loadGltf(manifest.case.file);
+  stopModelMixer();
+  caseRoot = SkeletonUtils.clone(gltf.scene);
+  caseRoot.userData.caseVariant = 'default';
+  modelClips = gltf.animations || [];
+  mixerRoot = caseRoot;
+  if (modelClips.length > 0 && !reduceMotion) startModelMixer();
+  caseRoot.name = 'gabinete';
+  configureCaseSkeleton(caseRoot);
+  caseRoot.traverse((node) => {
+    if (node.isMesh) {
+      node.castShadow = true;
+      node.receiveShadow = true;
+    }
+  });
+  stageRoot.add(caseRoot);
+  if (deskMesh) deskMesh.visible = false;
+  syncOrbitFromCamera();
+  const anchors = new Set();
+  caseRoot.traverse((node) => {
+    if (node.name.startsWith('slot_')) anchors.add(node.name);
+  });
+  const required = ['slot_mobo', 'slot_cpu', 'slot_psu', 'slot_ssd', 'slot_ram_1'];
+  const missing = required.filter((name) => !anchors.has(name));
+  if (missing.length > 0) throw new Error(`Faltan anclas: ${missing.join(', ')}`);
+  modelLoaded = true;
+  emit('ready', { mode: 'assembler', anchors: [...anchors] });
+  requestRender();
+}
+
+function centerAndScale(root) {
+  root.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(root);
+  const center = bounds.getCenter(new THREE.Vector3());
+  root.position.sub(center);
+  root.updateMatrixWorld(true);
+  const centeredBounds = new THREE.Box3().setFromObject(root);
+  const radius = centeredBounds.getBoundingSphere(new THREE.Sphere()).radius;
+  const safeRadius = Number.isFinite(radius) && radius > 0 ? radius : 0.001;
+  const distance = safeRadius /
+    Math.sin(THREE.MathUtils.degToRad(camera.fov * 0.5)) * 1.12;
+  cameraTarget.set(0, 0, 0);
+  camera.position.set(1, 0.68, 1.35).normalize().multiplyScalar(distance);
+  camera.lookAt(cameraTarget);
+  camera.far = Math.max(50, distance * 4);
+  camera.updateProjectionMatrix();
+}
+
+function addMotionTrack(root, name, type, options = {}) {
+  const node = root.getObjectByName(name);
+  if (!node) return;
+  const track = {
+    node,
+    type,
+    baseY: node.position.y,
+    baseRotationY: node.rotation.y,
+    baseScale: node.scale.clone(),
+    speed: options.speed || 1,
+    amplitude: options.amplitude || 0,
+    phase: options.phase || 0,
+    materials: []
+  };
+  if (type === 'wave') {
+    node.traverse((child) => {
+      if (!child.isMesh) return;
+      const source = Array.isArray(child.material) ? child.material : [child.material];
+      const cloned = source.map((material) => {
+        const copy = material.clone();
+        copy.transparent = true;
+        copy.depthWrite = false;
+        copy.opacity = material.opacity;
+        return copy;
+      });
+      child.material = Array.isArray(child.material) ? cloned : cloned[0];
+      track.materials.push(...cloned);
+    });
+  }
+  modelMotion.push(track);
+}
+
+function configureModelMotion(root, asset) {
+  modelMotion = [];
+  const name = asset.split('/').pop().replace(/\.glb$/i, '');
+  if (name === 'nucleo_carga') {
+    addMotionTrack(root, 'ring_outer', 'spin', { speed: 0.34 });
+    addMotionTrack(root, 'ring_inner', 'spin', { speed: -0.52 });
+  } else if (name === 'flota_hardware') {
+    addMotionTrack(root, 'floating_items', 'float', { speed: 1.1, amplitude: 0.012 });
+    addMotionTrack(root, 'fan_left', 'spin', { speed: 0.45 });
+    addMotionTrack(root, 'fan_right', 'spin', { speed: -0.42 });
+    addMotionTrack(root, 'ring_tilt_spin', 'spin', { speed: 0.2 });
+  } else if (name === 'caja_pedido') {
+    addMotionTrack(root, 'beacon', 'float', { speed: 1.2, amplitude: 0.01 });
+    addMotionTrack(root, 'beacon_ring', 'spin', { speed: 0.32 });
+  } else if (name === 'consola_admin') {
+    addMotionTrack(root, 'shield_group', 'spin', { speed: 0.15 });
+    if (!root.getObjectByName('shield_group')) {
+      addMotionTrack(root, 'shield', 'spin', { speed: 0.15 });
+    }
+    addMotionTrack(root, 'halo_ring', 'pulse', { speed: 1.2, amplitude: 0.025 });
+  } else if (name === 'router_senal') {
+    ['wave_1', 'wave_2', 'wave_3'].forEach((wave, index) => {
+      addMotionTrack(root, wave, 'wave', {
+        speed: 2.4,
+        amplitude: 0.12,
+        phase: index * 0.8
+      });
+    });
+  }
+}
+
+function updateModelMotion(time) {
+  for (const track of modelMotion) {
+    const { node, type, baseY, baseRotationY, baseScale, speed, amplitude, phase } = track;
+    if (type === 'spin') {
+      node.rotation.y = baseRotationY + time * speed;
+    } else if (type === 'float') {
+      node.position.y = baseY + Math.sin(time * speed + phase) * amplitude;
+    } else {
+      const pulse = (Math.sin(time * speed + phase) + 1) * 0.5;
+      const scale = type === 'wave' ? 0.88 + pulse * amplitude : 1 + pulse * amplitude;
+      node.scale.set(baseScale.x * scale, baseScale.y * scale, baseScale.z * scale);
+      if (type === 'wave') {
+        for (const material of track.materials) material.opacity = 0.2 + pulse * 0.8;
+      }
+    }
+  }
+}
+
+async function startSingleModel() {
+  if (!singleModel) throw new Error('No se especificó el modelo');
+  stopModelMixer();
+  const gltf = await loadGltf(singleModel);
+  singleRoot = gltf.scene;
+  modelClips = gltf.animations || [];
+  mixerRoot = singleRoot;
+  if (tableMesh) tableMesh.visible = false;
+  centerAndScale(singleRoot);
+  singleRoot.traverse((node) => {
+    if (node.isMesh) {
+      node.castShadow = true;
+      node.receiveShadow = true;
+    }
+  });
+  stageRoot.add(singleRoot);
+  if (modelClips.length > 0) {
+    if (!reduceMotion) startModelMixer();
+    modelMotion = [];
+  } else {
+    configureModelMotion(singleRoot, singleModel);
+  }
+  modelLoaded = true;
+  emit('ready', { mode: 'single', model: singleModel });
+  requestRender();
+}
+
+function startModelMixer() {
+  if (reduceMotion || !mixerRoot || modelClips.length === 0 || modelMixer) return;
+  modelMixer = new THREE.AnimationMixer(mixerRoot);
+  const cycleClip = THREE.AnimationClip.findByName(modelClips, 'ciclo_4s') || modelClips[0];
+  const action = modelMixer.clipAction(cycleClip);
+  action.timeScale = 0.85;
+  action.play();
+}
+
+function stopModelMixer() {
+  if (modelMixer && mixerRoot) {
+    modelMixer.stopAllAction();
+    modelMixer.uncacheRoot(mixerRoot);
+  }
+  modelMixer = null;
+}
+
+window.TacnaStage = {
+  setPart,
+  setRamVariants,
+  setCase,
+  setStorageVariants,
+  setGhostSlots,
+  highlight,
+  focus,
+  focusSlot,
+  toggleViewMode,
+  startFinalShowcase,
+  clear: clearAssembly,
+  setReduceMotion(value) {
+    reduceMotion = Boolean(value);
+    if (value) {
+      stopModelMixer();
+      for (const animation of [...activeAnimations]) {
+        animation.update(1);
+        activeAnimations.delete(animation);
+      }
+    } else {
+      startModelMixer();
+    }
+    requestRender();
+  },
+  pause() {
+    visible = false;
+    if (animationFrame) cancelAnimationFrame(animationFrame);
+    animationFrame = 0;
+    clock.stop();
+    stopModelMixer();
+  },
+  resume() {
+    visible = true;
+    clock.start();
+    if (!reduceMotion) startModelMixer();
+    requestRender();
+  }
+};
+
+try {
+  renderer = new THREE.WebGLRenderer({
+    canvas,
+    alpha: true,
+    antialias: true,
+    powerPreference: 'high-performance'
+  });
+  renderer.setClearColor(0x000000, 0);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  addEnvironment();
+  installInput();
+  window.addEventListener('resize', resize, { passive: true });
+  resize();
+  if (mode === 'assembler') {
+    await startAssembler();
+  } else {
+    await startSingleModel();
+  }
+} catch (error) {
+  emit('fatal', { message: error?.message || 'No se pudo iniciar el visor 3D' });
+}

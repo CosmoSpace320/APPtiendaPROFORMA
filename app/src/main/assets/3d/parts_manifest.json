@@ -1,0 +1,198 @@
+{
+  "unidades": "metros, Y arriba, frente a +Z",
+  "case": {
+    "file": "parts/gabinete.glb",
+    "anchors_en_el_glb": true,
+    "variants": {
+      "default": "parts/gabinete.glb",
+      "negro": "parts/gabinete_negro.glb",
+      "gamer_vidrio": "parts/gabinete_gamer_vidrio.glb",
+      "gamer_vidrio_v2": "parts/gabinete_gamer_vidrio_v2.glb"
+    },
+    "notas_gamer_vidrio": "vista/vidrio +Z, frente con malla +X, escape -X; anclas slot_* identicas a gabinete_negro.glb; clip ciclo_4s (4 s, bucle): rotar/animar front_fan_1..3 y rear_fan (rotor = giro en Y local, hijo <nombre>_aspas); nodo glass_panel (BLEND 0.22) y shroud_window ocultables; materiales LED: fan_led_front_1..3, fan_led_rear_fan, led_violeta, led_azul",
+    "notas_gamer_vidrio_v2": "variante rescatada (gabinete_gamer_vidrio_v2.glb); 19 nodos, 3480 triangulos, clip ciclo_4s; ventiladores front_fan_1..3 y rear_fan con soporte '<nombre>_marco'; anclas slot_* identicas. Si no existe en la app, comprueba que el nodo 'glass_panel' no este presente (esta variante usa otra estructura)."
+  },
+  "slots": {
+    "placa": {
+      "anchor": "slot_mobo",
+      "variants": {
+        "default": "parts/placa.glb"
+      }
+    },
+    "psu": {
+      "anchor": "slot_psu",
+      "variants": {
+        "default": {
+          "file": "parts/psu.glb"
+        }
+      }
+    },
+    "cpu": {
+      "anchor": "slot_cpu",
+      "variants": {
+        "default": "parts/cpu.glb"
+      }
+    },
+    "cooler": {
+      "anchor": "slot_cooler",
+      "variants": {
+        "default": "parts/cooler_stock.glb",
+        "stock": "parts/cooler_stock.glb",
+        "torre": "parts/cooler_torre.glb",
+        "liquida": "parts/cooler_liquida.glb"
+      },
+      "notas_liquida": "origen del glb = slot_cooler; bomba sobre la CPU (+Z) + 2 mangueras + radiador 2x120 bajo el techo; nodos animables: pump, radiator/fan_1, radiator/fan_2 (girar en Y)"
+    },
+    "gpu": {
+      "anchor": "slot_gpu",
+      "variants": {
+        "default": {
+          "file": "parts/gpu.glb",
+          "rotation": [0, 0, -1.57079632679],
+          "offset": [-0.06, -0.08, 0]
+        },
+        "3fan": {
+          "file": "parts/gpu.glb",
+          "rotation": [0, 0, -1.57079632679],
+          "offset": [-0.06, -0.08, 0]
+        },
+        "2fan": {
+          "file": "parts/gpu.glb",
+          "rotation": [0, 0, -1.57079632679],
+          "offset": [-0.06, -0.08, 0]
+        }
+      }
+    },
+    "ssd": {
+      "anchor": "slot_ssd",
+      "variants": {
+        "default": "parts/ssd.glb",
+        "nvme": "parts/ssd.glb",
+        "sata": "parts/ssd_sata.glb"
+      },
+      "notas_sata": "ssd_sata.glb: SSD 2.5\" SATA clay, misma ancla slot_ssd; elegir con modelos_3d.almacenamiento"
+    },
+    "ram": {
+      "anchors": [
+        "slot_ram_1",
+        "slot_ram_2",
+        "slot_ram_3",
+        "slot_ram_4"
+      ],
+      "variants": {
+        "default": {
+          "file": "parts/ram.glb",
+          "rotation": [0, -1.57079632679, 0],
+          "scale": [1, 1, 0.5]
+        },
+        "rgb": {
+          "file": "parts/ram_rgb.glb",
+          "rotation": [0, -1.57079632679, 0],
+          "scale": [1, 1, 0.5]
+        }
+      },
+      "nota": "1 modelo clonado por modulo; orden de llenado 1,2,3,4",
+      "notas_rgb": "nodo rgb_bar = barra luminosa (emisivo cian/menta), animable por emissiveIntensity"
+    }
+  },
+  "perifericos": {
+    "laptop": "parts/laptop.glb",
+    "monitor": "parts/monitor.glb",
+    "teclado": "parts/teclado.glb",
+    "mouse": "parts/mouse.glb"
+  },
+  "hero": "parts/pc_armada.glb",
+  "camara_presets": {
+    "general": {
+      "pos": [
+        0.52,
+        0.46,
+        0.78
+      ],
+      "target": [
+        0.0,
+        0.22,
+        -0.02
+      ],
+      "fov": 30
+    },
+    "placa": {
+      "pos": [
+        0.2,
+        0.34,
+        0.34
+      ],
+      "target": [
+        -0.04,
+        0.27,
+        -0.1
+      ],
+      "fov": 30
+    },
+    "cpu": {
+      "pos": [
+        0.05,
+        0.4,
+        0.22
+      ],
+      "target": [
+        -0.07,
+        0.32,
+        -0.095
+      ],
+      "fov": 30
+    },
+    "ram": {
+      "pos": [
+        0.25,
+        0.36,
+        0.22
+      ],
+      "target": [
+        0.03,
+        0.31,
+        -0.085
+      ],
+      "fov": 30
+    },
+    "gpu": {
+      "pos": [
+        0.38,
+        0.3,
+        0.34
+      ],
+      "target": [
+        0.12,
+        0.27,
+        -0.06
+      ],
+      "fov": 30
+    },
+    "psu": {
+      "pos": [
+        0.2,
+        0.16,
+        0.34
+      ],
+      "target": [
+        -0.05,
+        0.07,
+        -0.04
+      ],
+      "fov": 30
+    },
+    "ssd": {
+      "pos": [
+        0.05,
+        0.3,
+        0.22
+      ],
+      "target": [
+        -0.07,
+        0.24,
+        -0.098
+      ],
+      "fov": 30
+    }
+  }
+}

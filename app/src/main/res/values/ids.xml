@@ -1,0 +1,4 @@
+<resources>
+    <item name="price_animator" type="id" />
+    <item name="pulse_animator" type="id" />
+</resources>

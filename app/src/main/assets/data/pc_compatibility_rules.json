@@ -1,0 +1,2632 @@
+{
+  "meta": {
+    "nombre": "pc_compatibility_rules",
+    "version": "2.0.0",
+    "fecha": "2026-11-27",
+    "idioma": "es-PE",
+    "app": "tacnalaptop (Armador de PC)",
+    "descripcion": "Cerebro de compatibilidad de hardware: reglas regex y tablas para analizar productos reales de la tienda (nombre, marca, modelo, descripcion, categoria) y emitir semaforos verde/amarillo/rojo.",
+    "cobertura": {
+      "sockets": [
+        "AM4",
+        "AM5",
+        "LGA1200",
+        "LGA1700",
+        "LGA1851"
+      ],
+      "ram": [
+        "DDR4",
+        "DDR5"
+      ],
+      "gpu": "NVIDIA GTX 10 - RTX 50, AMD RX 5000 - RX 9000, Intel Arc"
+    },
+    "limitaciones": [
+      "Estimaciones de W: valores de referencia redondeados, no mediciones.",
+      "Las reglas de modelo asumen nomenclatura oficial; productos con nombres comerciales atipicos pueden quedar 'no reconocidos'.",
+      "Nova Lake (LGA1954, Core Ultra 400) se registra solo como 'proximamente'."
+    ],
+    "schema_version": "2.0.0",
+    "fusion_de": [
+      {
+        "archivo": "pc_compatibility_rules.json",
+        "sha256": "5ece8931dd6c",
+        "esquema": "es_cruce",
+        "version": "1.0.0"
+      },
+      {
+        "archivo": "pc_compatibility_rules_1.json",
+        "sha256": "2322410d0fad",
+        "esquema": "kotlin_en",
+        "version": "1.1.0"
+      },
+      {
+        "archivo": "pc_compatibility_rules_43a3a3.json",
+        "sha256": "c9326b94f463",
+        "esquema": "es_modelos3d",
+        "version": "1.0.0"
+      }
+    ],
+    "nota_fusion": "Base = esquema es_cruce (probado con test_rules.py); se agregaron secciones de v1.1.0 y modelos_3d. Los regex de las secciones agregadas vienen de sus fuentes sin cambios."
+  },
+  "motor": {
+    "entrada": {
+      "campos": [
+        "nombre",
+        "marca",
+        "modelo",
+        "descripcion",
+        "categoria"
+      ],
+      "tipo": "string (cualquiera puede venir vacio)"
+    },
+    "regex": {
+      "flags": "i",
+      "dialecto": "java.util.regex / ECMAScript (sin grupos con nombre; lookbehind de ancho fijo)",
+      "nota": "Todos los patrones asumen texto normalizado. Los patrones con valor null son marcadores documentales, no se compilan."
+    },
+    "normalizacion": [
+      {
+        "paso": 1,
+        "op": "minusculas"
+      },
+      {
+        "paso": 2,
+        "op": "quitar_acentos",
+        "nota": "NFD y eliminar marcas diacriticas (\\p{M})"
+      },
+      {
+        "paso": 3,
+        "op": "reemplazar",
+        "patron": "[™®©]",
+        "por": " "
+      },
+      {
+        "paso": 4,
+        "op": "reemplazar",
+        "patron": "[\\-_/,;:()\\[\\]\"']",
+        "por": " "
+      },
+      {
+        "paso": 5,
+        "op": "reemplazar",
+        "patron": "\\s+",
+        "por": " "
+      },
+      {
+        "paso": 6,
+        "op": "recortar"
+      }
+    ],
+    "texto_de_busqueda": {
+      "grupo_principal": "modelo + ' ' + nombre + ' ' + marca",
+      "grupo_secundario": "descripcion",
+      "regla": "Buscar primero en el grupo principal; usar la descripcion solo si no hubo coincidencia (la descripcion suele nombrar otras piezas compatibles).",
+      "excepciones_texto_completo": [
+        "ram_types.* (tipo, formato, velocidad, kit)",
+        "ram_types.placas.slots_dimm y reglas_tipo_ram",
+        "cooling_tiers.cooler_clasificacion y cooler_sockets",
+        "cooling_tiers.disparadores[tipo=frecuencia]",
+        "cooling_tiers.cooler_incluido",
+        "psu_watts.deteccion_fuente"
+      ],
+      "modelos_cpu": "El modelo de CPU (socket, consumo, video integrado) se busca UNICAMENTE en modelo + nombre + marca; nunca en la descripcion (en placas madre la descripcion suele nombrar procesadores compatibles)."
+    },
+    "severidades": {
+      "verde": "compatible",
+      "amarillo": "consejo / revisar",
+      "rojo": "incompatible o insuficiente",
+      "info": "dato informativo",
+      "naranja": "conflicto tecnico o pieza requerida ausente (no bloqueante)"
+    },
+    "confianza": [
+      "alta",
+      "media",
+      "baja"
+    ]
+  },
+  "categorias": {
+    "descripcion": "Clasifica el producto. Evaluar primero el campo 'categoria'; si nada coincide, evaluar el INICIO de 'nombre'.",
+    "orden_evaluacion": "primer_match",
+    "reglas": [
+      {
+        "id": "laptop",
+        "patron": "\\blaptops?\\b|\\bnotebooks?\\b|\\bportatil(?:es)?\\b",
+        "valor": "laptop",
+        "nota": "Ignorar en el armador de PC."
+      },
+      {
+        "id": "procesador",
+        "patron": "\\bprocesad\\w*\\b|\\bcpu\\b|\\bprocessors?\\b",
+        "valor": "procesador",
+        "prefijo_nombre": "^(?:procesador|cpu)\\b"
+      },
+      {
+        "id": "placa_madre",
+        "patron": "\\bplacas?\\s*(?:madre|base)\\b|\\bmotherboards?\\b|\\bmainboards?\\b|\\btarjetas?\\s*madre\\b|\\bmobo\\b",
+        "valor": "placa_madre",
+        "prefijo_nombre": "^(?:placa|motherboard|mainboard|tarjeta\\s*madre)\\b"
+      },
+      {
+        "id": "tarjeta_video",
+        "patron": "\\btarjetas?\\s*(?:de\\s*)?(?:video|grafica\\w*)\\b|\\bgpu\\b|\\bvideo\\s*cards?\\b|\\bgraphics?\\s*cards?\\b",
+        "valor": "tarjeta_video",
+        "prefijo_nombre": "^(?:tarjeta\\s*(?:de\\s*)?(?:video|grafica)|gpu)\\b"
+      },
+      {
+        "id": "memoria_ram",
+        "patron": "\\bmemorias?\\s*ram\\b|\\bram\\b|\\budimm\\b|\\bsodimm\\b|\\bmemorias?\\s*(?:ddr|desktop)\\b",
+        "valor": "memoria_ram",
+        "prefijo_nombre": "^(?:memoria|ram)\\b"
+      },
+      {
+        "id": "fuente_poder",
+        "patron": "\\bfuentes?\\s*(?:de\\s*)?(?:poder|alimentacion|energia)\\b|\\bpsu\\b|\\bpower\\s*supply\\b",
+        "valor": "fuente_poder",
+        "prefijo_nombre": "^(?:fuente|psu)\\b"
+      },
+      {
+        "id": "cooler",
+        "patron": "\\bcoolers?\\b|\\bdisipador\\w*\\b|\\brefrigeracion\\b|\\benfriamiento\\b|\\bventilador(?:es)?\\s*(?:de\\s*)?cpu\\b|\\baio\\b",
+        "valor": "cooler",
+        "prefijo_nombre": "^(?:cooler|disipador|refrigeracion|aio)\\b"
+      },
+      {
+        "id": "gabinete",
+        "patron": "\\bgabinetes?\\b|\\bcases?\\b|\\bchasis\\b|\\bcaja\\s*(?:de\\s*)?pc\\b",
+        "valor": "gabinete",
+        "prefijo_nombre": "^(?:gabinete|case|chasis)\\b"
+      },
+      {
+        "id": "almacenamiento",
+        "patron": "\\bssd\\b|\\bhdd\\b|\\bdiscos?\\b|\\bnvme\\b|\\balmacenamiento\\b|\\bunidad(?:es)?\\s*de\\s*estado\\s*solido\\b",
+        "valor": "almacenamiento",
+        "prefijo_nombre": "^(?:ssd|disco|hdd|unidad)\\b"
+      }
+    ]
+  },
+  "sockets": {
+    "descripcion": "Detecta el socket de procesadores y placas madre. Evaluar solo si la categoria es 'procesador' o 'placa_madre'. En coolers usar cooling_tiers.cooler_sockets (lista, no valor unico).",
+    "valores": [
+      {
+        "id": "AM4",
+        "fabricante": "AMD",
+        "estado": "descontinuado_vigente_en_tienda",
+        "ram": [
+          "DDR4"
+        ],
+        "cpus": "Ryzen 1000-5000 (escritorio) y Athlon 200GE/3000G",
+        "palabras_clave": [
+          "\\bam4\\b"
+        ]
+      },
+      {
+        "id": "AM5",
+        "fabricante": "AMD",
+        "estado": "vigente",
+        "ram": [
+          "DDR5"
+        ],
+        "cpus": "Ryzen 7000/8000/9000 (escritorio)",
+        "palabras_clave": [
+          "\\bam5\\b"
+        ]
+      },
+      {
+        "id": "LGA1200",
+        "fabricante": "Intel",
+        "estado": "descontinuado_vigente_en_tienda",
+        "ram": [
+          "DDR4"
+        ],
+        "cpus": "Core 10.a y 11.a gen (10xxx/11xxx)",
+        "palabras_clave": [
+          "\\blga\\s*1200\\b",
+          "\\bsocket\\s*1200\\b"
+        ]
+      },
+      {
+        "id": "LGA1700",
+        "fabricante": "Intel",
+        "estado": "vigente",
+        "ram": [
+          "DDR4",
+          "DDR5"
+        ],
+        "cpus": "Core 12.a, 13.a y 14.a gen (12xxx/13xxx/14xxx)",
+        "palabras_clave": [
+          "\\blga\\s*1700\\b",
+          "\\bsocket\\s*1700\\b"
+        ]
+      },
+      {
+        "id": "LGA1851",
+        "fabricante": "Intel",
+        "estado": "vigente",
+        "ram": [
+          "DDR5"
+        ],
+        "cpus": "Core Ultra 200S y 200S Plus (2xx)",
+        "palabras_clave": [
+          "\\blga\\s*1851\\b",
+          "\\bsocket\\s*1851\\b"
+        ]
+      }
+    ],
+    "no_soportados": {
+      "descripcion": "Sockets que existen en el mercado pero el armador no cubre: marcar como 'sin_catalogo' y avisar en rojo/amarillo.",
+      "valores": [
+        {
+          "id": "LGA1954",
+          "estado": "proximamente",
+          "nota": "Intel Core Ultra 400 (Nova Lake): aun no disponible en tienda."
+        },
+        {
+          "id": "LGA1151",
+          "estado": "obsoleto",
+          "cpu_patron": "\\bi[3579]\\s*[6-9]\\d{3}(?:kf|ks|k|f|t|s)?(?![a-z0-9])|\\b(?:pentium|celeron)(?:\\s*gold)?\\s*g(?:4\\d{3}|5[0-4]\\d{2})(?![a-z0-9])",
+          "placa_patron": "\\b(?:h110|b150|h170|z170|h270|b250|z270|h310|b360|b365|h370|z370|z390)(?:m|i)?(?![a-z0-9])"
+        },
+        {
+          "id": "LGA1150",
+          "estado": "obsoleto",
+          "cpu_patron": "\\bi[3579]\\s*[45]\\d{3}(?:k|s|t)?(?![a-z0-9])",
+          "placa_patron": "\\b(?:h81|b85|h87|z87|h97|z97)(?:m|i)?(?![a-z0-9])"
+        },
+        {
+          "id": "LGA1155",
+          "estado": "obsoleto",
+          "cpu_patron": "\\bi[3579]\\s*[23]\\d{3}(?:k|s|t)?(?![a-z0-9])",
+          "placa_patron": "\\b(?:h61|b75|h77|z68|z77)(?:m|i)?(?![a-z0-9])"
+        },
+        {
+          "id": "WORKSTATION",
+          "estado": "fuera_de_alcance",
+          "cpu_patron": "\\b(?:threadripper|xeon|epyc)\\b"
+        }
+      ]
+    },
+    "procesadores": {
+      "orden_evaluacion": "primer_match",
+      "campos_orden": [
+        [
+          "modelo",
+          "nombre",
+          "marca"
+        ],
+        [
+          "descripcion"
+        ]
+      ],
+      "reglas": [
+        {
+          "id": "intel_core_ultra_200s",
+          "patron": "\\b(?:core\\s*)?ultra\\s*[3579]\\s*2\\d{2}(?:kf|k|f|t)?(?:\\s*plus)?(?![a-z0-9])|\\bcore\\s*ultra\\s*(?:serie\\s*)?200s\\b",
+          "marca": "Intel",
+          "socket": "LGA1851",
+          "ejemplos": [
+            "Core Ultra 5 245K",
+            "Core Ultra 7 265KF",
+            "Core Ultra 9 285K",
+            "Core Ultra 5 250KF Plus"
+          ],
+          "nota": "Sufijos H/HX/V/U (2xxH, 2xxV) son de laptop y no coinciden."
+        },
+        {
+          "id": "intel_core_12_13_14",
+          "patron": "\\bi[3579]\\s*1[2-4]\\d{3}(?:kf|ks|k|f|t|fe|te|e)?(?![a-z0-9])",
+          "marca": "Intel",
+          "socket": "LGA1700",
+          "ejemplos": [
+            "i3-12100F",
+            "i5-13400F",
+            "i7-14700K",
+            "i9-14900KF"
+          ]
+        },
+        {
+          "id": "intel_core_10_11",
+          "patron": "\\bi[3579]\\s*1[01]\\d{3}(?:kf|ks|k|f|t|fe|te|e)?(?![a-z0-9])",
+          "marca": "Intel",
+          "socket": "LGA1200",
+          "ejemplos": [
+            "i3-10100F",
+            "i5-11400F",
+            "i9-11900K"
+          ]
+        },
+        {
+          "id": "intel_pentium_celeron_lga1700",
+          "patron": "\\b(?:pentium(?:\\s*gold)?|celeron)\\s*g(?:7\\d{3}|69\\d{2})(?:t|e)?(?![a-z0-9])",
+          "marca": "Intel",
+          "socket": "LGA1700",
+          "ejemplos": [
+            "Pentium Gold G7400",
+            "Celeron G6900"
+          ]
+        },
+        {
+          "id": "intel_pentium_celeron_lga1200",
+          "patron": "\\b(?:pentium(?:\\s*gold)?|celeron)\\s*g(?:6\\d{3}|59\\d{2})(?:t|e)?(?![a-z0-9])",
+          "marca": "Intel",
+          "socket": "LGA1200",
+          "ejemplos": [
+            "Pentium Gold G6400",
+            "Celeron G5905"
+          ]
+        },
+        {
+          "id": "amd_ryzen_7000_8000_9000",
+          "patron": "\\bryzen\\s*[3579]\\s*(?:pro\\s*)?[7-9]\\d{3}(?:x3d2?|xt|x|gt|ge|g|f|e)?(?![a-z0-9])",
+          "marca": "AMD",
+          "socket": "AM5",
+          "ejemplos": [
+            "Ryzen 5 7600X",
+            "Ryzen 5 8600G",
+            "Ryzen 7 9800X3D",
+            "Ryzen 9 9950X"
+          ],
+          "nota": "Series 7000/8000/9000 con sufijo U/H/HS/HX son de laptop y no coinciden."
+        },
+        {
+          "id": "amd_ryzen_1000_5000",
+          "patron": "\\bryzen\\s*[3579]\\s*(?:pro\\s*)?[1-5]\\d{3}(?:x3d2?|xt|x|gt|ge|g|f|e)?(?![a-z0-9])",
+          "marca": "AMD",
+          "socket": "AM4",
+          "ejemplos": [
+            "Ryzen 3 3200G",
+            "Ryzen 5 5600",
+            "Ryzen 7 5800X3D",
+            "Ryzen 9 5950X"
+          ],
+          "nota": "Serie 6000 es solo movil (sin socket de escritorio): no coincide con ninguna regla."
+        },
+        {
+          "id": "amd_athlon_am4",
+          "patron": "\\bathlon\\s*(?:gold\\s*|silver\\s*|pro\\s*)?(?:\\d{3}ge|3\\d{3}ge?)(?![a-z0-9])",
+          "marca": "AMD",
+          "socket": "AM4",
+          "ejemplos": [
+            "Athlon 3000G",
+            "Athlon 200GE"
+          ]
+        }
+      ],
+      "fallback_generacion_intel": {
+        "descripcion": "Solo si ninguna regla anterior coincide. Confianza baja: pedir confirmacion.",
+        "reglas": [
+          {
+            "id": "gen_12_14",
+            "patron": "\\b1[2-4]\\s*(?:th|va|ma|ra|na|a|ª|º)?\\s*gen(?:eracion)?\\b",
+            "socket": "LGA1700"
+          },
+          {
+            "id": "gen_10_11",
+            "patron": "\\b1[01]\\s*(?:th|va|ma|ra|na|a|ª|º)?\\s*gen(?:eracion)?\\b",
+            "socket": "LGA1200"
+          }
+        ]
+      },
+      "mencion_explicita_de_socket": {
+        "descripcion": "Si el texto nombra el socket (AM4, LGA1700...) y ninguna regla de modelo coincide, usar el valor de 'sockets.valores[].palabras_clave'.",
+        "confianza": "media"
+      }
+    },
+    "placas": {
+      "orden_evaluacion": "primer_match",
+      "campos_orden": [
+        [
+          "modelo",
+          "nombre",
+          "marca"
+        ],
+        [
+          "descripcion"
+        ]
+      ],
+      "descripcion": "Chipset -> socket. El sufijo opcional (m, i, e, s) cubre formatos como B450M, B550I, B650E, X570S.",
+      "chipsets": [
+        {
+          "chipset": "X870E",
+          "socket": "AM5",
+          "ram": [
+            "DDR5"
+          ],
+          "segmento": "alta",
+          "patron": "\\bx870e(?:m|i|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "X870",
+          "socket": "AM5",
+          "ram": [
+            "DDR5"
+          ],
+          "segmento": "alta",
+          "patron": "\\bx870(?:m|i|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "X670E",
+          "socket": "AM5",
+          "ram": [
+            "DDR5"
+          ],
+          "segmento": "alta",
+          "patron": "\\bx670e(?:m|i|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "X670",
+          "socket": "AM5",
+          "ram": [
+            "DDR5"
+          ],
+          "segmento": "alta",
+          "patron": "\\bx670(?:m|i|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "B850",
+          "socket": "AM5",
+          "ram": [
+            "DDR5"
+          ],
+          "segmento": "media",
+          "patron": "\\bb850(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "B840",
+          "socket": "AM5",
+          "ram": [
+            "DDR5"
+          ],
+          "segmento": "entrada",
+          "patron": "\\bb840(?:m|i|e|s)?(?![a-z0-9])",
+          "nota": "Sin overclock de CPU."
+        },
+        {
+          "chipset": "B650E",
+          "socket": "AM5",
+          "ram": [
+            "DDR5"
+          ],
+          "segmento": "media_alta",
+          "patron": "\\bb650e(?:m|i)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "B650",
+          "socket": "AM5",
+          "ram": [
+            "DDR5"
+          ],
+          "segmento": "media",
+          "patron": "\\bb650(?:m|i)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "A620",
+          "socket": "AM5",
+          "ram": [
+            "DDR5"
+          ],
+          "segmento": "entrada",
+          "patron": "\\ba620a?(?:m|i)?(?![a-z0-9])",
+          "nota": "Incluye A620A. Sin overclock de CPU."
+        },
+        {
+          "chipset": "X570",
+          "socket": "AM4",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "alta",
+          "patron": "\\bx570(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "B550",
+          "socket": "AM4",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "media",
+          "patron": "\\bb550(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "A520",
+          "socket": "AM4",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "entrada",
+          "patron": "\\ba520(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "X470",
+          "socket": "AM4",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "alta",
+          "patron": "\\bx470(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "B450",
+          "socket": "AM4",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "media",
+          "patron": "\\bb450(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "X370",
+          "socket": "AM4",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "alta",
+          "patron": "\\bx370(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "B350",
+          "socket": "AM4",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "media",
+          "patron": "\\bb350(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "A320",
+          "socket": "AM4",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "entrada",
+          "patron": "\\ba320(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "Z890",
+          "socket": "LGA1851",
+          "ram": [
+            "DDR5"
+          ],
+          "segmento": "alta",
+          "patron": "\\bz890(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "B860",
+          "socket": "LGA1851",
+          "ram": [
+            "DDR5"
+          ],
+          "segmento": "media",
+          "patron": "\\bb860(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "H810",
+          "socket": "LGA1851",
+          "ram": [
+            "DDR5"
+          ],
+          "segmento": "entrada",
+          "patron": "\\bh810(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "Z790",
+          "socket": "LGA1700",
+          "ram": [
+            "DDR4",
+            "DDR5"
+          ],
+          "segmento": "alta",
+          "patron": "\\bz790(?:m|i|e|s)?(?![a-z0-9])",
+          "nota": "El tipo de RAM depende de la placa: ver ram_types.placas.reglas_tipo_ram."
+        },
+        {
+          "chipset": "Z690",
+          "socket": "LGA1700",
+          "ram": [
+            "DDR4",
+            "DDR5"
+          ],
+          "segmento": "alta",
+          "patron": "\\bz690(?:m|i|e|s)?(?![a-z0-9])",
+          "nota": "El tipo de RAM depende de la placa: ver ram_types.placas.reglas_tipo_ram."
+        },
+        {
+          "chipset": "H770",
+          "socket": "LGA1700",
+          "ram": [
+            "DDR4",
+            "DDR5"
+          ],
+          "segmento": "media_alta",
+          "patron": "\\bh770(?:m|i|e|s)?(?![a-z0-9])",
+          "nota": "El tipo de RAM depende de la placa: ver ram_types.placas.reglas_tipo_ram."
+        },
+        {
+          "chipset": "B760",
+          "socket": "LGA1700",
+          "ram": [
+            "DDR4",
+            "DDR5"
+          ],
+          "segmento": "media",
+          "patron": "\\bb760(?:m|i|e|s)?(?![a-z0-9])",
+          "nota": "El tipo de RAM depende de la placa: ver ram_types.placas.reglas_tipo_ram."
+        },
+        {
+          "chipset": "H670",
+          "socket": "LGA1700",
+          "ram": [
+            "DDR4",
+            "DDR5"
+          ],
+          "segmento": "media",
+          "patron": "\\bh670(?:m|i|e|s)?(?![a-z0-9])",
+          "nota": "El tipo de RAM depende de la placa: ver ram_types.placas.reglas_tipo_ram."
+        },
+        {
+          "chipset": "B660",
+          "socket": "LGA1700",
+          "ram": [
+            "DDR4",
+            "DDR5"
+          ],
+          "segmento": "media",
+          "patron": "\\bb660(?:m|i|e|s)?(?![a-z0-9])",
+          "nota": "El tipo de RAM depende de la placa: ver ram_types.placas.reglas_tipo_ram."
+        },
+        {
+          "chipset": "H610",
+          "socket": "LGA1700",
+          "ram": [
+            "DDR4",
+            "DDR5"
+          ],
+          "segmento": "entrada",
+          "patron": "\\bh610(?:m|i|e|s)?(?![a-z0-9])",
+          "nota": "El tipo de RAM depende de la placa: ver ram_types.placas.reglas_tipo_ram."
+        },
+        {
+          "chipset": "Z590",
+          "socket": "LGA1200",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "alta",
+          "patron": "\\bz590(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "B560",
+          "socket": "LGA1200",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "media",
+          "patron": "\\bb560(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "H570",
+          "socket": "LGA1200",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "media_alta",
+          "patron": "\\bh570(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "H510",
+          "socket": "LGA1200",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "entrada",
+          "patron": "\\bh510(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "Z490",
+          "socket": "LGA1200",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "alta",
+          "patron": "\\bz490(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "B460",
+          "socket": "LGA1200",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "media",
+          "patron": "\\bb460(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "H470",
+          "socket": "LGA1200",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "media_alta",
+          "patron": "\\bh470(?:m|i|e|s)?(?![a-z0-9])"
+        },
+        {
+          "chipset": "H410",
+          "socket": "LGA1200",
+          "ram": [
+            "DDR4"
+          ],
+          "segmento": "entrada",
+          "patron": "\\bh410(?:m|i|e|s)?(?![a-z0-9])"
+        }
+      ],
+      "prioridad_evidencia": [
+        "chipset",
+        "palabra_clave_de_socket",
+        "texto_de_cpus_soportados"
+      ],
+      "en_conflicto": "Si el chipset y una mencion explicita de socket discrepan, devolver socket del chipset con confianza 'baja' y marcar 'revisar_manual'."
+    }
+  },
+  "ram_types": {
+    "descripcion": "Tipo de RAM (DDR4/DDR5), formato (DIMM/SODIMM), velocidad, modulos y slots de la placa.",
+    "deteccion_en_memorias": {
+      "tipo": [
+        {
+          "id": "ddr5",
+          "patron": "\\bddr\\s*5\\b|\\bpc5\\s*\\d|\\blpddr5\\b",
+          "valor": "DDR5"
+        },
+        {
+          "id": "ddr4",
+          "patron": "\\bddr\\s*4\\b|\\bpc4\\s*\\d|\\blpddr4x?\\b",
+          "valor": "DDR4"
+        },
+        {
+          "id": "ddr3",
+          "patron": "\\bddr\\s*3l?\\b|\\bpc3l?\\s*\\d",
+          "valor": "DDR3",
+          "nota": "Obsoleta: sin placa compatible en el catalogo del armador."
+        }
+      ],
+      "formato": [
+        {
+          "id": "sodimm",
+          "patron": "\\bso\\s*dimm\\b|\\bsodimm\\b|\\bsodim\\b|\\blaptop\\b|\\bnotebook\\b|\\bportatil\\b",
+          "valor": "SODIMM",
+          "nota": "No entra en placas de escritorio: severidad roja si se combina con una placa de escritorio."
+        },
+        {
+          "id": "dimm",
+          "patron": "\\budimm\\b|\\bdimm\\b|\\bdesktop\\b|\\bescritorio\\b|\\bpc\\b",
+          "valor": "DIMM"
+        }
+      ],
+      "velocidad_mhz": [
+        {
+          "id": "mhz_explicito",
+          "patron": "\\b([1-9]\\d{3})\\s*(?:mhz|mt\\s*s|mts)\\b",
+          "grupo": 1
+        },
+        {
+          "id": "junto_a_ddr",
+          "patron": "\\bddr\\s*[345]\\s*([1-9]\\d{3})\\b",
+          "grupo": 1
+        }
+      ],
+      "kit": [
+        {
+          "id": "modulosXgb",
+          "patron": "\\b([1-4])\\s*x\\s*(\\d{1,3})\\s*gb\\b",
+          "grupo_modulos": 1,
+          "grupo_gb_por_modulo": 2,
+          "nota": "'2x8GB' = 2 modulos de 8 GB. Total = modulos * gb_por_modulo."
+        },
+        {
+          "id": "gb_total",
+          "patron": "\\b(\\d{1,3})\\s*gb\\b",
+          "grupo_gb_total": 1,
+          "nota": "Si no hay kit explicito, asumir 1 modulo."
+        }
+      ]
+    },
+    "por_socket": {
+      "AM4": [
+        "DDR4"
+      ],
+      "AM5": [
+        "DDR5"
+      ],
+      "LGA1200": [
+        "DDR4"
+      ],
+      "LGA1700": [
+        "DDR4",
+        "DDR5"
+      ],
+      "LGA1851": [
+        "DDR5"
+      ]
+    },
+    "placas": {
+      "reglas_tipo_ram": {
+        "orden_evaluacion": "primer_match",
+        "reglas": [
+          {
+            "id": "texto_ddr5_y_ddr4",
+            "patron": "(?=.*\\bddr\\s*4\\b)(?=.*\\bddr\\s*5\\b)",
+            "valor": [
+              "DDR4",
+              "DDR5"
+            ],
+            "nota": "Ficha que nombra ambas: placa dual o texto ambiguo. Pedir confirmacion."
+          },
+          {
+            "id": "texto_ddr5",
+            "patron": "\\bddr\\s*5\\b|\\bd5\\b",
+            "valor": [
+              "DDR5"
+            ],
+            "nota": "'D5' es el sufijo de ASUS/MSI/ASRock (p.ej. B760M-K D5)."
+          },
+          {
+            "id": "texto_ddr4",
+            "patron": "\\bddr\\s*4\\b|\\bd4\\b",
+            "valor": [
+              "DDR4"
+            ],
+            "nota": "'D4' es el sufijo de ASUS/MSI/ASRock (p.ej. H610M-K D4)."
+          },
+          {
+            "id": "por_chipset",
+            "patron": null,
+            "valor": "usar chipsets[].ram",
+            "nota": "Si el chipset admite solo un tipo, usarlo; si admite dos (LGA1700 H610/B660/B760/Z690/Z790) devolver ambos con 'requiere_confirmacion': true."
+          }
+        ]
+      },
+      "slots_dimm": {
+        "por_defecto": 4,
+        "orden_evaluacion": "primer_match",
+        "texto": "completo (modelo + nombre + marca + descripcion concatenados). Las reglas se prueban EN ORDEN sobre ese texto, asi una ficha que declara '4 DIMM' siempre gana a las heuristicas de modelo.",
+        "reglas": [
+          {
+            "id": "n_dimm",
+            "patron": "\\b([1-8])\\s*x?\\s*dimm\\b",
+            "grupo": 1,
+            "confianza": "alta",
+            "nota": "'2 DIMM', '4x DIMM'."
+          },
+          {
+            "id": "n_slots_ram",
+            "patron": "\\b([1-8])\\s*slots?\\s*(?:de\\s*)?(?:ram|memoria|memorias|dimm|ddr[45])\\b",
+            "grupo": 1,
+            "confianza": "alta"
+          },
+          {
+            "id": "n_x_ddr",
+            "patron": "\\b([1-8])\\s*x\\s*(?:ddr\\s*[45]|dimm)\\b",
+            "grupo": 1,
+            "confianza": "alta",
+            "nota": "'2 x DDR5 DIMM'."
+          },
+          {
+            "id": "mini_itx",
+            "patron": "\\bmini\\s*itx\\b|\\bmitx\\b|\\b[abhxzw]\\d{3}i\\b|\\b[abhxzw]\\d{3}e\\s+i\\b",
+            "slots": 2,
+            "confianza": "alta",
+            "nota": "Las mini-ITX tienen 2 slots (B550I, B650E-I, H610I...)."
+          },
+          {
+            "id": "modelos_2_slots",
+            "patron": "\\ba520m\\b|\\bh610m\\b|\\ba320m\\b|\\bb450m\\s*a\\b",
+            "slots": 2,
+            "confianza": "media",
+            "modelos": [
+              "A520M",
+              "H610M",
+              "A320M",
+              "B450M-A"
+            ],
+            "nota": "Heuristica de placas economicas micro-ATX. Si la ficha declara 4 DIMM, prevalece la ficha (reglas anteriores)."
+          }
+        ],
+        "severidad_si_excede": {
+          "modulos_mayor_a_slots": "rojo",
+          "usa_todos_los_slots_en_placa_de_2": "info"
+        }
+      }
+    },
+    "canal_dual": {
+      "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)",
+      "level": "yellow",
+      "blocking": false,
+      "condition": "total_ram_modules == 1 and mobo_ram_slots >= 2",
+      "message": "Con un solo modulo de RAM trabajas en canal simple. Agrega un 2.o modulo identico para aprovechar el Dual Channel y ganar rendimiento.",
+      "suggestion": {
+        "add_modules": 1,
+        "total_modules": 2,
+        "must_match": [
+          "capacity_gb",
+          "type",
+          "speed",
+          "brand"
+        ]
+      }
+    },
+    "deteccion_cantidad_modulos": {
+      "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)",
+      "kit_regex": "\\b([1-8])\\s*x\\s*(\\d{1,3})\\s*gb\\b",
+      "kit_groups": {
+        "modules": 1,
+        "capacity_gb": 2
+      },
+      "single_capacity_regex": "\\b(\\d{1,3})\\s*gb\\b",
+      "single_capacity_group": 1,
+      "default_modules_if_no_kit": 1,
+      "count_formula": "sum(modules_per_product * cart_quantity) de todos los productos del slot ram"
+    }
+  },
+  "cooling_tiers": {
+    "descripcion": "Gamas de CPU que exigen mas que el cooler de caja. Si algun disparador coincide -> consejo AMARILLO.",
+    "evaluar_en_categoria": "procesador",
+    "niveles": {
+      "stock_suficiente": {
+        "orden": 0,
+        "severidad": "verde",
+        "mensaje": "El cooler incluido o uno basico alcanza para este procesador."
+      },
+      "torre_o_liquida": {
+        "orden": 1,
+        "severidad": "amarillo",
+        "mensaje": "{cpu} rinde y calienta bastante: conviene un cooler de torre o refrigeracion liquida AIO en lugar del cooler stock."
+      },
+      "liquida_sugerida": {
+        "orden": 2,
+        "severidad": "amarillo",
+        "mensaje": "{cpu} es de gama muy alta y consume mucho: se sugiere refrigeracion liquida AIO (240 mm o mayor) o una torre doble de gama alta."
+      }
+    },
+    "resolucion": "Nivel final = el de mayor 'orden' entre los disparadores que coinciden; si ninguno coincide = stock_suficiente. Cada disparador declara 'campos': 'principal' (modelo+nombre+marca) o 'completo' (principal + descripcion, solo para la frecuencia GHz).",
+    "disparadores": [
+      {
+        "id": "ryzen_7",
+        "patron": "\\bryzen\\s*7\\b",
+        "tipo": "modelo",
+        "nivel": "torre_o_liquida",
+        "campos": "principal"
+      },
+      {
+        "id": "ryzen_9",
+        "patron": "\\bryzen\\s*9\\b",
+        "tipo": "modelo",
+        "nivel": "liquida_sugerida",
+        "campos": "principal"
+      },
+      {
+        "id": "core_i7",
+        "patron": "\\bi7\\b",
+        "tipo": "modelo",
+        "nivel": "torre_o_liquida",
+        "campos": "principal"
+      },
+      {
+        "id": "core_i9",
+        "patron": "\\bi9\\b",
+        "tipo": "modelo",
+        "nivel": "liquida_sugerida",
+        "campos": "principal"
+      },
+      {
+        "id": "core_ultra_7",
+        "patron": "\\bultra\\s*7\\b",
+        "tipo": "modelo",
+        "nivel": "torre_o_liquida",
+        "campos": "principal"
+      },
+      {
+        "id": "core_ultra_9",
+        "patron": "\\bultra\\s*9\\b",
+        "tipo": "modelo",
+        "nivel": "liquida_sugerida",
+        "campos": "principal"
+      },
+      {
+        "id": "intel_k_kf",
+        "patron": "\\bi[3579]\\s*\\d{4,5}(?:kf|k)(?![a-z0-9])|\\bultra\\s*[3579]\\s*2\\d{2}(?:kf|k)(?![a-z0-9])",
+        "tipo": "sufijo",
+        "nivel": "torre_o_liquida",
+        "nota": "K/KF: multiplicador desbloqueado, 125 W base y picos de 180-250 W.",
+        "campos": "principal"
+      },
+      {
+        "id": "intel_ks",
+        "patron": "\\bi[3579]\\s*\\d{4,5}ks(?![a-z0-9])",
+        "tipo": "sufijo",
+        "nivel": "liquida_sugerida",
+        "campos": "principal"
+      },
+      {
+        "id": "amd_x_xt_x3d",
+        "patron": "\\bryzen\\s*[3579]\\s*(?:pro\\s*)?\\d{4}(?:x3d2?|xt|x)(?![a-z0-9])",
+        "tipo": "sufijo",
+        "nivel": "torre_o_liquida",
+        "campos": "principal"
+      },
+      {
+        "id": "amd_x3d2",
+        "patron": "\\bryzen\\s*[3579]\\s*\\d{4}x3d2(?![a-z0-9])",
+        "tipo": "sufijo",
+        "nivel": "liquida_sugerida",
+        "campos": "principal"
+      },
+      {
+        "id": "frecuencia_5ghz",
+        "patron": "(?<![0-9.,])[5-9](?:[.,]\\d{1,2})?\\s*ghz\\b",
+        "tipo": "frecuencia",
+        "nivel": "torre_o_liquida",
+        "nota": "Cualquier mencion >= 5.0 GHz (turbo/boost). El lookbehind evita que '2.5GHz' cuente como 5GHz.",
+        "campos": "completo"
+      }
+    ],
+    "cooler_incluido": {
+      "no_incluye": [
+        {
+          "id": "sin_cooler_texto",
+          "patron": "\\bsin\\s*(?:cooler|disipador|ventilador)\\b|\\bno\\s*incluye\\s*(?:cooler|disipador|ventilador)\\b|\\b(?:tray|oem|without\\s*cooler)\\b"
+        },
+        {
+          "id": "sin_cooler_por_modelo",
+          "patron": "\\bi[3579]\\s*\\d{4,5}(?:kf|ks|k)(?![a-z0-9])|\\bultra\\s*[3579]\\s*2\\d{2}(?:kf|k)(?![a-z0-9])|\\bryzen\\s*[3579]\\s*[79]\\d{3}x(?:3d2?)?(?![a-z0-9])|\\bx3d2?\\b",
+          "nota": "Intel K/KF/KS, Core Ultra K, Ryzen 7000/9000 X y X3D normalmente NO traen cooler."
+        }
+      ],
+      "si_incluye": [
+        {
+          "id": "con_cooler_texto",
+          "patron": "\\bwraith\\b|\\bcon\\s*(?:cooler|disipador|ventilador)\\b|\\bincluye\\s*(?:cooler|disipador|ventilador)\\b|\\bcooler\\s*incluido\\b|\\bbox\\b"
+        }
+      ],
+      "mensaje_sin_cooler": "{cpu} normalmente se vende sin cooler: agrega uno al armado.",
+      "campos": "completo"
+    },
+    "cooler_clasificacion": {
+      "evaluar_en_categoria": "cooler",
+      "orden_evaluacion": "primer_match",
+      "reglas": [
+        {
+          "id": "liquida",
+          "patron": "\\baio\\b|\\bliquid[ao]?\\b|\\bwater\\s*cool\\w*\\b|\\brefrigeracion\\s*liquida\\b|\\bwatercooling\\b|\\b(?:240|280|360|420)\\s*mm\\b",
+          "valor": "liquida"
+        },
+        {
+          "id": "stock",
+          "patron": "\\bstock\\b|\\bwraith\\b|\\bdisipador\\s*de\\s*caja\\b|\\bcooler\\s*de\\s*caja\\b|\\blow\\s*profile\\b|\\bperfil\\s*bajo\\b|\\bbox\\b",
+          "valor": "stock"
+        },
+        {
+          "id": "torre",
+          "patron": "\\btorre\\b|\\btower\\b|\\bheat\\s*pipes?\\b|\\bheatpipes?\\b|\\btubos?\\s*de\\s*calor\\b|\\b[2-7]\\s*tubos?\\b|\\bhyper\\s*212\\b|\\bnh\\s*[dul]\\d+\\b|\\bak[34]\\d{2}\\b|\\bpure\\s*rock\\b|\\bassassin\\b|\\bpeerless\\b|\\bdark\\s*rock\\b",
+          "valor": "torre"
+        }
+      ],
+      "por_defecto": "torre",
+      "radiador_mm": {
+        "id": "radiador",
+        "patron": "\\b(120|140|240|280|360|420)\\s*mm\\b",
+        "grupo": 1
+      }
+    },
+    "cooler_sockets": {
+      "descripcion": "Lista de sockets que el cooler dice soportar (puede haber varios). Texto ya normalizado: '/' fue reemplazado por espacio.",
+      "reglas": [
+        {
+          "id": "AM4",
+          "patron": "\\bam4\\b",
+          "socket": "AM4"
+        },
+        {
+          "id": "AM5",
+          "patron": "\\bam5\\b",
+          "socket": "AM5"
+        },
+        {
+          "id": "LGA1200",
+          "patron": "\\b(?:lga|socket|intel)\\s*(?:[0-9]{3,4}x?\\s*)*1200\\b",
+          "socket": "LGA1200"
+        },
+        {
+          "id": "LGA1700",
+          "patron": "\\b(?:lga|socket|intel)\\s*(?:[0-9]{3,4}x?\\s*)*1700\\b",
+          "socket": "LGA1700"
+        },
+        {
+          "id": "LGA1851",
+          "patron": "\\b(?:lga|socket|intel)\\s*(?:[0-9]{3,4}x?\\s*)*1851\\b",
+          "socket": "LGA1851"
+        }
+      ],
+      "equivalencias_montaje": {
+        "LGA1851": [
+          "LGA1700"
+        ],
+        "AM5": [
+          "AM4"
+        ],
+        "nota": "LGA1851 conserva el montaje de LGA1700 y AM5 el de AM4: un cooler que dice LGA1700 (o AM4) suele servir, pero avisa en amarillo para confirmar el kit de montaje."
+      },
+      "si_no_declara_ningun_socket": "info: no se pudo verificar compatibilidad del cooler con el socket"
+    }
+  },
+  "integrated_graphics": {
+    "descripcion": "Detecta si la CPU trae video integrado. Sin iGPU -> AMARILLO recomendando tarjeta grafica dedicada.",
+    "evaluar_en_categoria": "procesador",
+    "orden_evaluacion": "primer_match",
+    "veredictos": {
+      "sin_igpu": {
+        "severidad": "amarillo",
+        "bloqueante_sin_gpu": true,
+        "mensaje": "{cpu} no tiene video integrado: necesitas una tarjeta grafica dedicada para tener imagen."
+      },
+      "igpu_basica": {
+        "severidad": "amarillo",
+        "bloqueante_sin_gpu": false,
+        "mensaje": "{cpu} solo trae graficos integrados minimos (ofimatica y salida de video): para juegos o edicion se recomienda tarjeta grafica dedicada."
+      },
+      "con_igpu": {
+        "severidad": "verde",
+        "bloqueante_sin_gpu": false,
+        "mensaje": "{cpu} incluye video integrado: puedes usarlo sin tarjeta grafica."
+      }
+    },
+    "reglas": [
+      {
+        "id": "intel_f_kf",
+        "patron": "\\bi[3579]\\s*\\d{4,5}(?:kf|f)(?![a-z0-9])|\\bultra\\s*[3579]\\s*2\\d{2}(?:kf|f)(?:\\s*plus)?(?![a-z0-9])",
+        "veredicto": "sin_igpu",
+        "ejemplos": [
+          "i5-12400F",
+          "i7-13700KF",
+          "Core Ultra 5 245KF"
+        ],
+        "nota": "Sufijos F/KF = 'sin graficos'."
+      },
+      {
+        "id": "intel_con_video",
+        "patron": "\\bi[3579]\\s*\\d{4,5}(?:ks|k|t|e|te){0,1}(?![a-z0-9])|\\bultra\\s*[3579]\\s*2\\d{2}(?:k|t)?(?:\\s*plus)?(?![a-z0-9])|\\b(?:pentium(?:\\s*gold)?|celeron)\\s*g\\d{4}",
+        "veredicto": "con_igpu",
+        "nota": "Intel sin F: UHD/Intel Graphics integrado."
+      },
+      {
+        "id": "amd_con_g",
+        "patron": "\\bryzen\\s*[3579]\\s*(?:pro\\s*)?\\d{4}(?:gt|ge|g)(?![a-z0-9])|\\bathlon\\s*(?:gold\\s*|silver\\s*|pro\\s*)?\\d{3,4}ge?(?![a-z0-9])",
+        "veredicto": "con_igpu",
+        "ejemplos": [
+          "Ryzen 5 5600G",
+          "Ryzen 5 5600GT",
+          "Ryzen 7 8700G"
+        ],
+        "nota": "Sufijos G/GT/GE = Radeon Graphics integrada."
+      },
+      {
+        "id": "amd_f",
+        "patron": "\\bryzen\\s*[3579]\\s*\\d{4}f(?![a-z0-9])",
+        "veredicto": "sin_igpu",
+        "ejemplos": [
+          "Ryzen 5 7500F",
+          "Ryzen 5 9500F"
+        ]
+      },
+      {
+        "id": "amd_am5_sin_g",
+        "patron": "\\bryzen\\s*[3579]\\s*(?:pro\\s*)?[7-9]\\d{3}(?:x3d2?|xt|x|e)?(?![a-z0-9])",
+        "veredicto": "igpu_basica",
+        "ejemplos": [
+          "Ryzen 5 7600X",
+          "Ryzen 7 9800X3D",
+          "Ryzen 9 9950X"
+        ],
+        "nota": "7000/9000 sin G ni F: 2 CU RDNA2, solo salida de video."
+      },
+      {
+        "id": "amd_am4_sin_g",
+        "patron": "\\bryzen\\s*[3579]\\s*(?:pro\\s*)?[1-5]\\d{3}(?:x3d|xt|x|e)?(?![a-z0-9])",
+        "veredicto": "sin_igpu",
+        "ejemplos": [
+          "Ryzen 5 5600",
+          "Ryzen 5 5600X",
+          "Ryzen 7 5800X3D",
+          "Ryzen 5 3600"
+        ],
+        "nota": "1000-5000 sin G/GT/GE: sin video integrado."
+      }
+    ]
+  },
+  "psu_watts": {
+    "descripcion": "Estimacion de consumo y semaforo de la fuente. Todos los W son aproximados (TDP/PPT/TGP de fabricante, redondeados); no reemplazan la ficha tecnica.",
+    "formula": {
+      "total_estimado_w": "cpu.w_pico + gpu.w_tgp + sistema_base_w",
+      "recomendada_w": "redondear_hacia_arriba_a_comercial(total_estimado_w * (1 + margen_seguridad))",
+      "sistema_base_w": 50,
+      "sistema_base_incluye": "placa madre, RAM (hasta 4 modulos), 1-2 SSD/HDD y ventiladores",
+      "margen_seguridad": 0.25,
+      "sin_gpu_dedicada_w": 0,
+      "redondeo_comercial_w": [
+        300,
+        350,
+        400,
+        450,
+        500,
+        550,
+        600,
+        650,
+        700,
+        750,
+        850,
+        1000,
+        1200,
+        1600
+      ]
+    },
+    "semaforo": {
+      "orden_evaluacion": [
+        "rojo",
+        "amarillo",
+        "verde"
+      ],
+      "rojo": {
+        "condicion": "fuente_w < total_estimado_w",
+        "mensaje": "Fuente insuficiente: {fuente_w} W para un consumo estimado de {total_w} W. Elige una de {recomendada_w} W o mas."
+      },
+      "amarillo": {
+        "condicion": "fuente_w < total_estimado_w * (1 + margen_seguridad)",
+        "mensaje": "Fuente justa: {fuente_w} W alcanza para {total_w} W estimados, pero sin el margen del 25 %. Se recomiendan {recomendada_w} W o mas."
+      },
+      "verde": {
+        "condicion": "fuente_w >= total_estimado_w * (1 + margen_seguridad)",
+        "mensaje": "Fuente adecuada: {fuente_w} W con margen suficiente (consumo estimado {total_w} W)."
+      }
+    },
+    "deteccion_fuente": {
+      "evaluar_en_categoria": "fuente_poder",
+      "potencia_w": {
+        "id": "watts",
+        "patron": "\\b(\\d{3,4})\\s*(?:w|watts?|vatios)\\b",
+        "grupo": 1,
+        "rango_valido": [
+          200,
+          2000
+        ]
+      },
+      "certificacion": {
+        "id": "80plus",
+        "patron": "\\b80\\s*\\+?\\s*plus\\s*(white|bronze|silver|gold|platinum|titanium)?\\b",
+        "grupo": 1,
+        "nota": "Informativo; no cambia el semaforo."
+      },
+      "atx_3": {
+        "id": "atx3",
+        "patron": "\\batx\\s*3\\.?[01]\\b|\\bpcie\\s*5\\.?0\\b|\\b12v\\s*2x6\\b|\\b12vhpwr\\b|\\b16\\s*pines?\\b",
+        "nota": "Indica conector 12VHPWR / 12V-2x6 nativo."
+      }
+    },
+    "avisos": [
+      {
+        "id": "gpu_alto_consumo",
+        "condicion": "gpu.w_tgp >= 300",
+        "severidad": "info",
+        "mensaje": "Esta GPU suele requerir conector 12V-2x6 (16 pines) o 2-3 conectores PCIe de 8 pines: verifica que la fuente los incluya."
+      },
+      {
+        "id": "estimacion_generica",
+        "condicion": "cpu o gpu no reconocida",
+        "severidad": "info",
+        "mensaje": "No se reconocio el modelo exacto; el consumo es una estimacion generica."
+      }
+    ],
+    "cpu": {
+      "orden_evaluacion": "primer_match",
+      "unidad": "W pico en carga (PL2/PPT), conservador",
+      "reglas": [
+        {
+          "id": "ultra9",
+          "patron": "\\bultra\\s*9\\b",
+          "w_pico": 250
+        },
+        {
+          "id": "ultra7",
+          "patron": "\\bultra\\s*7\\b",
+          "w_pico": 250
+        },
+        {
+          "id": "ultra5_k",
+          "patron": "\\bultra\\s*5\\s*2\\d{2}(?:kf|k)(?![a-z0-9])",
+          "w_pico": 160
+        },
+        {
+          "id": "ultra5",
+          "patron": "\\bultra\\s*5\\b",
+          "w_pico": 125
+        },
+        {
+          "id": "ultra3",
+          "patron": "\\bultra\\s*3\\b",
+          "w_pico": 100
+        },
+        {
+          "id": "i9_k",
+          "patron": "\\bi9\\s*\\d{4,5}(?:kf|ks|k)(?![a-z0-9])",
+          "w_pico": 253,
+          "nota": "i9-13900K/14900K: PL2 253 W (KS hasta 320 W)."
+        },
+        {
+          "id": "i9",
+          "patron": "\\bi9\\b",
+          "w_pico": 225
+        },
+        {
+          "id": "i7_k_12",
+          "patron": "\\bi7\\s*12\\d{3}(?:kf|k)(?![a-z0-9])",
+          "w_pico": 190
+        },
+        {
+          "id": "i7_k",
+          "patron": "\\bi7\\s*\\d{4,5}(?:kf|ks|k)(?![a-z0-9])",
+          "w_pico": 253
+        },
+        {
+          "id": "i7_12",
+          "patron": "\\bi7\\s*12\\d{3}",
+          "w_pico": 180
+        },
+        {
+          "id": "i7",
+          "patron": "\\bi7\\b",
+          "w_pico": 220
+        },
+        {
+          "id": "i5_k_12",
+          "patron": "\\bi5\\s*12\\d{3}(?:kf|k)(?![a-z0-9])",
+          "w_pico": 150
+        },
+        {
+          "id": "i5_k",
+          "patron": "\\bi5\\s*\\d{4,5}(?:kf|ks|k)(?![a-z0-9])",
+          "w_pico": 182
+        },
+        {
+          "id": "i5_12",
+          "patron": "\\bi5\\s*12\\d{3}",
+          "w_pico": 120
+        },
+        {
+          "id": "i5",
+          "patron": "\\bi5\\b",
+          "w_pico": 155
+        },
+        {
+          "id": "i3",
+          "patron": "\\bi3\\b",
+          "w_pico": 90
+        },
+        {
+          "id": "pentium_celeron",
+          "patron": "\\b(?:pentium|celeron)\\b",
+          "w_pico": 65
+        },
+        {
+          "id": "r9_x3d_950",
+          "patron": "\\bryzen\\s*9\\s*[79]950x3d2?\\b",
+          "w_pico": 200
+        },
+        {
+          "id": "r9_x3d",
+          "patron": "\\bryzen\\s*9\\s*\\d{4}x3d\\b",
+          "w_pico": 162
+        },
+        {
+          "id": "r9_9900x",
+          "patron": "\\bryzen\\s*9\\s*9900x\\b",
+          "w_pico": 162
+        },
+        {
+          "id": "r9_am5_x",
+          "patron": "\\bryzen\\s*9\\s*[79]\\d{3}x(?![a-z0-9])",
+          "w_pico": 230
+        },
+        {
+          "id": "r9_am5",
+          "patron": "\\bryzen\\s*9\\s*[79]\\d{3}(?![a-z0-9])",
+          "w_pico": 90,
+          "nota": "7900/9900 sin X: 65 W TDP."
+        },
+        {
+          "id": "r7_am5_x3d",
+          "patron": "\\bryzen\\s*7\\s*[789]\\d{3}x3d2?\\b",
+          "w_pico": 140
+        },
+        {
+          "id": "r7_am5_x",
+          "patron": "\\bryzen\\s*7\\s*[79]\\d{3}x(?![a-z0-9])",
+          "w_pico": 142
+        },
+        {
+          "id": "r7_am5",
+          "patron": "\\bryzen\\s*7\\s*[789]\\d{3}(?![a-z0-9])",
+          "w_pico": 90
+        },
+        {
+          "id": "r5_am5_x_7000",
+          "patron": "\\bryzen\\s*5\\s*7\\d{3}x(?![a-z0-9])",
+          "w_pico": 142
+        },
+        {
+          "id": "r5_am5",
+          "patron": "\\bryzen\\s*5\\s*[789]\\d{3}(?![a-z0-9])",
+          "w_pico": 90
+        },
+        {
+          "id": "r3_am5",
+          "patron": "\\bryzen\\s*3\\s*[789]\\d{3}",
+          "w_pico": 70
+        },
+        {
+          "id": "r9_am4",
+          "patron": "\\bryzen\\s*9\\s*[1-5]\\d{3}",
+          "w_pico": 145
+        },
+        {
+          "id": "r7_am4_105w",
+          "patron": "\\bryzen\\s*7\\s*[1-5]\\d{3}(?:x3d|xt|x)(?![a-z0-9])",
+          "w_pico": 145
+        },
+        {
+          "id": "r7_am4",
+          "patron": "\\bryzen\\s*7\\s*[1-5]\\d{3}",
+          "w_pico": 90
+        },
+        {
+          "id": "r5_am4",
+          "patron": "\\bryzen\\s*5\\s*[1-5]\\d{3}",
+          "w_pico": 90
+        },
+        {
+          "id": "r3_am4",
+          "patron": "\\bryzen\\s*3\\s*[1-5]\\d{3}",
+          "w_pico": 75
+        },
+        {
+          "id": "athlon",
+          "patron": "\\bathlon\\b",
+          "w_pico": 60
+        }
+      ],
+      "por_defecto": {
+        "w_pico": 125,
+        "nota": "CPU no reconocida: usar 125 W y marcar 'estimacion_generica'."
+      }
+    },
+    "gpu": {
+      "orden_evaluacion": "primer_match",
+      "unidad": "W TGP/TBP de referencia",
+      "reglas": [
+        {
+          "id": "rtx_5090",
+          "patron": "\\brtx\\s*5090\\b",
+          "w_tgp": 575
+        },
+        {
+          "id": "rtx_5080",
+          "patron": "\\brtx\\s*5080\\b",
+          "w_tgp": 360
+        },
+        {
+          "id": "rtx_5070_ti",
+          "patron": "\\brtx\\s*5070\\s*ti\\b",
+          "w_tgp": 300
+        },
+        {
+          "id": "rtx_5070",
+          "patron": "\\brtx\\s*5070\\b",
+          "w_tgp": 250
+        },
+        {
+          "id": "rtx_5060_ti",
+          "patron": "\\brtx\\s*5060\\s*ti\\b",
+          "w_tgp": 180
+        },
+        {
+          "id": "rtx_5060",
+          "patron": "\\brtx\\s*5060\\b",
+          "w_tgp": 145
+        },
+        {
+          "id": "rtx_5050",
+          "patron": "\\brtx\\s*5050\\b",
+          "w_tgp": 130
+        },
+        {
+          "id": "rtx_4090",
+          "patron": "\\brtx\\s*4090\\b",
+          "w_tgp": 450
+        },
+        {
+          "id": "rtx_4080_super",
+          "patron": "\\brtx\\s*4080\\s*super\\b",
+          "w_tgp": 320
+        },
+        {
+          "id": "rtx_4080",
+          "patron": "\\brtx\\s*4080\\b",
+          "w_tgp": 320
+        },
+        {
+          "id": "rtx_4070_ti_super",
+          "patron": "\\brtx\\s*4070\\s*ti\\s*super\\b",
+          "w_tgp": 285
+        },
+        {
+          "id": "rtx_4070_ti",
+          "patron": "\\brtx\\s*4070\\s*ti\\b",
+          "w_tgp": 285
+        },
+        {
+          "id": "rtx_4070_super",
+          "patron": "\\brtx\\s*4070\\s*super\\b",
+          "w_tgp": 220
+        },
+        {
+          "id": "rtx_4070",
+          "patron": "\\brtx\\s*4070\\b",
+          "w_tgp": 200
+        },
+        {
+          "id": "rtx_4060_ti",
+          "patron": "\\brtx\\s*4060\\s*ti\\b",
+          "w_tgp": 165
+        },
+        {
+          "id": "rtx_4060",
+          "patron": "\\brtx\\s*4060\\b",
+          "w_tgp": 115
+        },
+        {
+          "id": "rtx_3090_ti",
+          "patron": "\\brtx\\s*3090\\s*ti\\b",
+          "w_tgp": 450
+        },
+        {
+          "id": "rtx_3090",
+          "patron": "\\brtx\\s*3090\\b",
+          "w_tgp": 350
+        },
+        {
+          "id": "rtx_3080_ti",
+          "patron": "\\brtx\\s*3080\\s*ti\\b",
+          "w_tgp": 350
+        },
+        {
+          "id": "rtx_3080",
+          "patron": "\\brtx\\s*3080\\b",
+          "w_tgp": 320
+        },
+        {
+          "id": "rtx_3070_ti",
+          "patron": "\\brtx\\s*3070\\s*ti\\b",
+          "w_tgp": 290
+        },
+        {
+          "id": "rtx_3070",
+          "patron": "\\brtx\\s*3070\\b",
+          "w_tgp": 220
+        },
+        {
+          "id": "rtx_3060_ti",
+          "patron": "\\brtx\\s*3060\\s*ti\\b",
+          "w_tgp": 200
+        },
+        {
+          "id": "rtx_3060",
+          "patron": "\\brtx\\s*3060\\b",
+          "w_tgp": 170
+        },
+        {
+          "id": "rtx_3050_6gb",
+          "patron": "\\brtx\\s*3050\\s*6\\s*gb\\b",
+          "w_tgp": 70,
+          "nota": "Version 6 GB sin conector externo en muchos modelos."
+        },
+        {
+          "id": "rtx_3050",
+          "patron": "\\brtx\\s*3050\\b",
+          "w_tgp": 130
+        },
+        {
+          "id": "rtx_2080_ti",
+          "patron": "\\brtx\\s*2080\\s*ti\\b",
+          "w_tgp": 250
+        },
+        {
+          "id": "rtx_2080_super",
+          "patron": "\\brtx\\s*2080\\s*super\\b",
+          "w_tgp": 250
+        },
+        {
+          "id": "rtx_2080",
+          "patron": "\\brtx\\s*2080\\b",
+          "w_tgp": 215
+        },
+        {
+          "id": "rtx_2070_super",
+          "patron": "\\brtx\\s*2070\\s*super\\b",
+          "w_tgp": 215
+        },
+        {
+          "id": "rtx_2070",
+          "patron": "\\brtx\\s*2070\\b",
+          "w_tgp": 175
+        },
+        {
+          "id": "rtx_2060_super",
+          "patron": "\\brtx\\s*2060\\s*super\\b",
+          "w_tgp": 175
+        },
+        {
+          "id": "rtx_2060",
+          "patron": "\\brtx\\s*2060\\b",
+          "w_tgp": 160
+        },
+        {
+          "id": "gtx_1660_ti",
+          "patron": "\\bgtx\\s*1660\\s*ti\\b",
+          "w_tgp": 120
+        },
+        {
+          "id": "gtx_1660_super",
+          "patron": "\\bgtx\\s*1660\\s*super\\b",
+          "w_tgp": 125
+        },
+        {
+          "id": "gtx_1660",
+          "patron": "\\bgtx\\s*1660\\b",
+          "w_tgp": 120
+        },
+        {
+          "id": "gtx_1650_super",
+          "patron": "\\bgtx\\s*1650\\s*super\\b",
+          "w_tgp": 100
+        },
+        {
+          "id": "gtx_1650",
+          "patron": "\\bgtx\\s*1650\\b",
+          "w_tgp": 75
+        },
+        {
+          "id": "gtx_1080_ti",
+          "patron": "\\bgtx\\s*1080\\s*ti\\b",
+          "w_tgp": 250
+        },
+        {
+          "id": "gtx_1080",
+          "patron": "\\bgtx\\s*1080\\b",
+          "w_tgp": 180
+        },
+        {
+          "id": "gtx_1070",
+          "patron": "\\bgtx\\s*1070\\b",
+          "w_tgp": 150
+        },
+        {
+          "id": "gtx_1060",
+          "patron": "\\bgtx\\s*1060\\b",
+          "w_tgp": 120
+        },
+        {
+          "id": "gtx_1050_ti",
+          "patron": "\\bgtx\\s*1050\\s*ti\\b",
+          "w_tgp": 75
+        },
+        {
+          "id": "gtx_1050",
+          "patron": "\\bgtx\\s*1050\\b",
+          "w_tgp": 75
+        },
+        {
+          "id": "gt_1030",
+          "patron": "\\bgt\\s*1030\\b",
+          "w_tgp": 30
+        },
+        {
+          "id": "rx_9070_xt",
+          "patron": "\\brx\\s*9070\\s*xt\\b",
+          "w_tgp": 304
+        },
+        {
+          "id": "rx_9070_gre",
+          "patron": "\\brx\\s*9070\\s*gre\\b",
+          "w_tgp": 220
+        },
+        {
+          "id": "rx_9070",
+          "patron": "\\brx\\s*9070\\b",
+          "w_tgp": 220
+        },
+        {
+          "id": "rx_9060_xt",
+          "patron": "\\brx\\s*9060\\s*xt\\b",
+          "w_tgp": 160,
+          "nota": "8 GB: 160 W; 16 GB: 150 W. Se usa el mayor."
+        },
+        {
+          "id": "rx_7900_xtx",
+          "patron": "\\brx\\s*7900\\s*xtx\\b",
+          "w_tgp": 355
+        },
+        {
+          "id": "rx_7900_xt",
+          "patron": "\\brx\\s*7900\\s*xt\\b",
+          "w_tgp": 315
+        },
+        {
+          "id": "rx_7900_gre",
+          "patron": "\\brx\\s*7900\\s*gre\\b",
+          "w_tgp": 260
+        },
+        {
+          "id": "rx_7800_xt",
+          "patron": "\\brx\\s*7800\\s*xt\\b",
+          "w_tgp": 263
+        },
+        {
+          "id": "rx_7700_xt",
+          "patron": "\\brx\\s*7700\\s*xt\\b",
+          "w_tgp": 245
+        },
+        {
+          "id": "rx_7600_xt",
+          "patron": "\\brx\\s*7600\\s*xt\\b",
+          "w_tgp": 190
+        },
+        {
+          "id": "rx_7600",
+          "patron": "\\brx\\s*7600\\b",
+          "w_tgp": 165
+        },
+        {
+          "id": "rx_6950_xt",
+          "patron": "\\brx\\s*6950\\s*xt\\b",
+          "w_tgp": 335
+        },
+        {
+          "id": "rx_6900_xt",
+          "patron": "\\brx\\s*6900\\s*xt\\b",
+          "w_tgp": 300
+        },
+        {
+          "id": "rx_6800_xt",
+          "patron": "\\brx\\s*6800\\s*xt\\b",
+          "w_tgp": 300
+        },
+        {
+          "id": "rx_6800",
+          "patron": "\\brx\\s*6800\\b",
+          "w_tgp": 250
+        },
+        {
+          "id": "rx_6750_xt",
+          "patron": "\\brx\\s*6750\\s*xt\\b",
+          "w_tgp": 250
+        },
+        {
+          "id": "rx_6700_xt",
+          "patron": "\\brx\\s*6700\\s*xt\\b",
+          "w_tgp": 230
+        },
+        {
+          "id": "rx_6700",
+          "patron": "\\brx\\s*6700\\b",
+          "w_tgp": 175
+        },
+        {
+          "id": "rx_6650_xt",
+          "patron": "\\brx\\s*6650\\s*xt\\b",
+          "w_tgp": 180
+        },
+        {
+          "id": "rx_6600_xt",
+          "patron": "\\brx\\s*6600\\s*xt\\b",
+          "w_tgp": 160
+        },
+        {
+          "id": "rx_6600",
+          "patron": "\\brx\\s*6600\\b",
+          "w_tgp": 132
+        },
+        {
+          "id": "rx_6500_xt",
+          "patron": "\\brx\\s*6500\\s*xt\\b",
+          "w_tgp": 107
+        },
+        {
+          "id": "rx_6400",
+          "patron": "\\brx\\s*6400\\b",
+          "w_tgp": 53
+        },
+        {
+          "id": "rx_5700_xt",
+          "patron": "\\brx\\s*5700\\s*xt\\b",
+          "w_tgp": 225
+        },
+        {
+          "id": "rx_5700",
+          "patron": "\\brx\\s*5700\\b",
+          "w_tgp": 180
+        },
+        {
+          "id": "rx_5600_xt",
+          "patron": "\\brx\\s*5600\\s*xt\\b",
+          "w_tgp": 150
+        },
+        {
+          "id": "rx_5500_xt",
+          "patron": "\\brx\\s*5500\\s*xt\\b",
+          "w_tgp": 130
+        },
+        {
+          "id": "arc_b580",
+          "patron": "\\barc\\s*b580\\b",
+          "w_tgp": 190
+        },
+        {
+          "id": "arc_b570",
+          "patron": "\\barc\\s*b570\\b",
+          "w_tgp": 150
+        },
+        {
+          "id": "arc_a770",
+          "patron": "\\barc\\s*a770\\b",
+          "w_tgp": 225
+        },
+        {
+          "id": "arc_a750",
+          "patron": "\\barc\\s*a750\\b",
+          "w_tgp": 225
+        },
+        {
+          "id": "arc_a580",
+          "patron": "\\barc\\s*a580\\b",
+          "w_tgp": 185
+        },
+        {
+          "id": "arc_a380",
+          "patron": "\\barc\\s*a380\\b",
+          "w_tgp": 75
+        }
+      ],
+      "por_defecto": {
+        "w_tgp": 150,
+        "nota": "GPU dedicada no reconocida: usar 150 W y marcar 'estimacion_generica'."
+      }
+    }
+  },
+  "reglas_cruce": {
+    "descripcion": "Reglas que comparan dos piezas del armado. 'ids' referencian las secciones de este archivo; el codigo de la app implementa la comparacion y usa 'mensaje'.",
+    "reglas": [
+      {
+        "id": "socket_cpu_placa",
+        "severidad": "rojo",
+        "compara": "procesador.socket != placa.socket",
+        "mensaje": "El procesador {cpu} usa socket {socket_cpu} y la placa {placa} es {socket_placa}: no son compatibles."
+      },
+      {
+        "id": "socket_no_soportado",
+        "severidad": "amarillo",
+        "compara": "procesador.socket o placa.socket en sockets.no_soportados",
+        "mensaje": "El socket {socket} esta fuera del catalogo del armador: verifica la compatibilidad manualmente."
+      },
+      {
+        "id": "ram_tipo_placa",
+        "severidad": "rojo",
+        "compara": "ram.tipo no esta en placa.ram_soportada",
+        "mensaje": "La memoria {ram} es {tipo_ram} y la placa {placa} solo admite {tipos_placa}."
+      },
+      {
+        "id": "ram_tipo_ambiguo",
+        "severidad": "amarillo",
+        "compara": "placa.requiere_confirmacion_tipo_ram (LGA1700 sin DDR4/DDR5 en la ficha)",
+        "mensaje": "La placa {placa} podria ser DDR4 o DDR5 segun la version: confirma el tipo de memoria antes de comprar."
+      },
+      {
+        "id": "ram_formato",
+        "severidad": "rojo",
+        "compara": "ram.formato == SODIMM y placa de escritorio",
+        "mensaje": "{ram} es memoria SODIMM (laptop) y no entra en una placa de escritorio."
+      },
+      {
+        "id": "ram_slots",
+        "severidad": "rojo",
+        "compara": "ram.modulos > placa.slots_dimm",
+        "mensaje": "Elegiste {modulos} modulos de RAM pero la placa {placa} tiene {slots} ranuras."
+      },
+      {
+        "id": "placa_2_slots",
+        "severidad": "info",
+        "compara": "placa.slots_dimm == 2",
+        "mensaje": "La placa {placa} tiene solo 2 ranuras de RAM: piensa en modulos de mayor capacidad si quieres ampliar luego."
+      },
+      {
+        "id": "cooler_socket",
+        "severidad": "rojo",
+        "compara": "cooler.sockets no incluye cpu.socket ni equivalencia de montaje",
+        "mensaje": "El cooler {cooler} no declara compatibilidad con el socket {socket_cpu}."
+      },
+      {
+        "id": "cooler_equivalencia",
+        "severidad": "amarillo",
+        "compara": "cooler solo cubre una equivalencia de montaje (LGA1700 para LGA1851, AM4 para AM5)",
+        "mensaje": "El cooler {cooler} declara {socket_cooler}; {socket_cpu} conserva ese montaje, pero confirma que incluya el kit adecuado."
+      },
+      {
+        "id": "cooler_stock_vs_cpu",
+        "severidad": "amarillo",
+        "compara": "cooling_tiers.nivel(cpu) != stock_suficiente y cooler.tipo == stock (o sin cooler elegido)",
+        "mensaje": "{mensaje_nivel}"
+      },
+      {
+        "id": "cpu_sin_cooler",
+        "severidad": "amarillo",
+        "compara": "cooling_tiers.cooler_incluido.no_incluye coincide y no hay cooler elegido",
+        "mensaje": "{cpu} normalmente se vende sin cooler: agrega uno al armado."
+      },
+      {
+        "id": "cpu_sin_igpu_sin_gpu",
+        "severidad": "amarillo",
+        "compara": "integrated_graphics.veredicto in (sin_igpu, igpu_basica) y no hay GPU elegida",
+        "mensaje": "{mensaje_igpu}"
+      },
+      {
+        "id": "bios_ryzen_5000_am4_antiguo",
+        "severidad": "amarillo",
+        "compara": "placa.chipset in (A320, B350, X370) y cpu.regla == amd_ryzen_1000_5000 con serie 5xxx",
+        "cpu_patron": "\\bryzen\\s*[3579]\\s*(?:pro\\s*)?5\\d{3}(?:x3d2?|xt|x|gt|ge|g|f|e)?(?![a-z0-9])",
+        "placa_chipsets": [
+          "A320",
+          "B350",
+          "X370"
+        ],
+        "mensaje": "Los Ryzen serie 5000 en placas {chipset} requieren actualizar la BIOS (y algunos modelos A320 no la soportan): verifica la lista de compatibilidad del fabricante."
+      },
+      {
+        "id": "bios_ryzen_9000_am5_600",
+        "severidad": "amarillo",
+        "compara": "placa.chipset in (A620, B650, B650E, X670, X670E) y cpu serie 9xxx",
+        "cpu_patron": "\\bryzen\\s*[3579]\\s*(?:pro\\s*)?9\\d{3}(?:x3d2?|xt|x|gt|ge|g|f|e)?(?![a-z0-9])",
+        "placa_chipsets": [
+          "A620",
+          "B650",
+          "B650E",
+          "X670",
+          "X670E"
+        ],
+        "mensaje": "Los Ryzen 9000 en placas {chipset} pueden necesitar actualizar la BIOS: confirma que la placa venga con BIOS compatible."
+      },
+      {
+        "id": "bios_intel_13_14_en_600",
+        "severidad": "amarillo",
+        "compara": "placa.chipset in (H610, B660, H670, Z690) y cpu Core 13.a/14.a gen",
+        "cpu_patron": "\\bi[3579]\\s*1[34]\\d{3}(?:kf|ks|k|f|t|fe|te|e)?(?![a-z0-9])",
+        "placa_chipsets": [
+          "H610",
+          "B660",
+          "H670",
+          "Z690"
+        ],
+        "mensaje": "Los Core de 13.a/14.a generacion en placas {chipset} requieren BIOS actualizada: confirma la version con el vendedor."
+      },
+      {
+        "id": "oc_sin_soporte",
+        "severidad": "info",
+        "compara": "cpu con sufijo K/KF/KS y placa.chipset no Z (H610, B660, B760, H510, B560, B860, H810...)",
+        "mensaje": "{cpu} tiene multiplicador desbloqueado, pero la placa {placa} no permite overclock de CPU."
+      },
+      {
+        "id": "psu_semaforo",
+        "severidad": "segun_psu_watts.semaforo",
+        "compara": "ver psu_watts.semaforo",
+        "mensaje": "ver psu_watts.semaforo.*.mensaje"
+      },
+      {
+        "id": "ram_canal_simple",
+        "severidad": "amarillo",
+        "compara": "ram.modulos == 1 y placa.slots_dimm >= 2",
+        "mensaje": "Con un solo modulo de RAM trabajas en canal simple. Agrega un 2.o modulo identico para aprovechar el Dual Channel y ganar rendimiento.",
+        "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)"
+      },
+      {
+        "id": "m2_limite_placa",
+        "severidad": "naranja",
+        "compara": "almacenamiento.m2_nvme > placa.m2_puertos",
+        "mensaje": "La placa solo tiene {puertos} puerto(s) M.2 y elegiste {m2} unidades NVMe.",
+        "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)"
+      },
+      {
+        "id": "solo_hdd",
+        "severidad": "amarillo",
+        "compara": "almacenamiento solo HDD, sin SSD",
+        "mensaje": "Solo elegiste almacenamiento HDD. Agrega un SSD NVMe o SATA para instalar el sistema operativo y mejorar los tiempos de inicio.",
+        "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)"
+      },
+      {
+        "id": "holgura_gpu_gabinete",
+        "severidad": "naranja",
+        "compara": "gpu.largo_mm > gabinete.max_gpu_mm",
+        "mensaje": "La tarjeta grafica mide {gpu_length_mm} mm y supera el espacio maximo de {case_max_gpu_length_mm} mm del gabinete.",
+        "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)"
+      },
+      {
+        "id": "holgura_cooler_gabinete",
+        "severidad": "naranja",
+        "compara": "cooler.alto_mm o radiador > limite del gabinete",
+        "mensaje": "El cooler o radiador puede exceder el espacio disponible en el gabinete. Verifica las medidas del fabricante.",
+        "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)"
+      },
+      {
+        "id": "formato_placa_gabinete",
+        "severidad": "naranja",
+        "compara": "placa.formato no cabe en gabinete.formatos",
+        "mensaje": "El formato {mobo_form_factor} de la placa puede no caber en el gabinete {case_form_factor}. Confirma las dimensiones exactas antes de comprar.",
+        "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)"
+      },
+      {
+        "id": "conector_gpu_fuente",
+        "severidad": "naranja",
+        "compara": "gpu requiere 16-pin y fuente no lo trae",
+        "mensaje": "La GPU requiere conector 12VHPWR/16-pin y no se detecta en la fuente elegida. Confirma el conector nativo o un adaptador aprobado.",
+        "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)"
+      }
+    ]
+  },
+  "modulos_requeridos": {
+    "descripcion": "Que piezas son obligatorias para dar el armado por completo y como avisar si falta una.",
+    "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)",
+    "required_slots": [
+      "mobo",
+      "cpu",
+      "ram",
+      "storage",
+      "psu",
+      "case"
+    ],
+    "optional_slots": [
+      "cooler",
+      "gpu"
+    ],
+    "on_required_missing_or_conflict": {
+      "level": "orange",
+      "blocking": false,
+      "message_missing": "Falta el componente obligatorio: {slot_label}.",
+      "message_conflict": "Conflicto tecnico: {detail}"
+    },
+    "on_optional_missing": {
+      "level": "yellow",
+      "blocking": false,
+      "only_when_cpu_requires": true,
+      "requires_refs": {
+        "cooler": "thermal_and_graphics_tips.cooling.triggers",
+        "gpu": "igpu_check.patterns"
+      }
+    },
+    "slot_labels": {
+      "mobo": "Placa madre",
+      "cpu": "Procesador",
+      "ram": "Memoria RAM",
+      "storage": "Almacenamiento",
+      "psu": "Fuente de poder",
+      "case": "Gabinete",
+      "cooler": "Refrigeracion",
+      "gpu": "Tarjeta grafica"
+    },
+    "slot_detection": {
+      "detection_order": [
+        "cpu",
+        "mobo",
+        "gpu",
+        "cooler",
+        "ram",
+        "psu",
+        "case",
+        "storage"
+      ],
+      "match_fields_priority": [
+        "categoria",
+        "nombre",
+        "modelo"
+      ],
+      "slots": {
+        "mobo": {
+          "include": "\\b(?:placas?\\s*(?:madre|base)|tarjetas?\\s*madre|motherboards?|mainboards?|mobo)\\b",
+          "exclude": "\\b(?:laptop|notebook|portatil)\\b"
+        },
+        "cpu": {
+          "include": "\\b(?:procesadores?|processors?|cpu)\\b",
+          "exclude": "\\b(?:cooler|disipador|ventilador|fan|pasta\\s*termica|thermal\\s*paste)\\b"
+        },
+        "ram": {
+          "include": "\\b(?:memorias?\\s*ram|ram|u?dimm)\\b",
+          "exclude": "\\b(?:so-?dimm|laptop|notebook|portatil|vram)\\b"
+        },
+        "storage": {
+          "include": "\\b(?:ssd|nvme|m\\.?2|hdd|disco\\s*(?:duro|solido)|almacenamiento|hard\\s*(?:disk|drive)|solid\\s*state)\\b",
+          "exclude": "\\b(?:externo|external|portable|usb|memoria\\s*flash|pendrive)\\b"
+        },
+        "psu": {
+          "include": "\\b(?:fuentes?\\s*de\\s*(?:poder|alimentacion|energia)|psu|power\\s*supply|fuente)\\b",
+          "exclude": "\\b(?:cargador|adaptador|laptop|notebook|ups|bateria)\\b"
+        },
+        "case": {
+          "include": "\\b(?:gabinetes?|chasis|pc\\s*case|computer\\s*case|caja\\s*(?:para\\s*)?pc|case)\\b",
+          "exclude": "\\b(?:celular|iphone|funda|tablet|laptop|notebook|mouse|teclado)\\b"
+        },
+        "cooler": {
+          "include": "\\b(?:cooler(?!\\s*master)|coolers|disipador(?:es)?|ventilador(?:es)?\\s*(?:de\\s*)?cpu|refrigeracion\\s*liquida|liquid\\s*cooler|water\\s*cool(?:er|ing)|aio|heat\\s*sink|heatsink)\\b",
+          "exclude": "\\b(?:gabinete|case|fuente|psu|laptop|notebook)\\b"
+        },
+        "gpu": {
+          "include": "\\b(?:tarjetas?\\s*(?:de\\s*)?(?:video|grafica)|gpu|video\\s*card|graphics\\s*card|geforce|radeon\\s*rx|rtx|gtx)\\b",
+          "exclude": "\\b(?:laptop|notebook|portatil|procesador|processor|cpu)\\b"
+        }
+      },
+      "notes": "'Cooler Master' es una marca (fabrica gabinetes y fuentes), por eso el patron de cooler la excluye con lookahead negativo."
+    }
+  },
+  "formatos_placa_gabinete": {
+    "descripcion": "Compatibilidad de factor de forma placa vs gabinete (ATX/mATX/ITX).",
+    "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)",
+    "labels": {
+      "ATX": "ATX",
+      "Micro-ATX": "Micro-ATX",
+      "Mini-ITX": "Mini-ITX"
+    },
+    "mobo_detection": {
+      "detection_order": [
+        "Mini-ITX",
+        "Micro-ATX",
+        "ATX"
+      ],
+      "Mini-ITX": {
+        "regex": "(?:\\bmini[\\s-]*itx\\b|\\bm-?itx\\b|(?<![a-z0-9])itx(?![a-z0-9])|(?<![a-z0-9])(?:a320|b350|x370|b450|x470|a520|b550|x570|a620|b650|x670|b840|b850|x870|h410|b460|h470|h510|b560|z490|z590|h610|b660|h670|b760|z690|z790|h810|b860|h870|z890)i(?![a-z0-9]))",
+        "note": "Incluye modelos terminados en I (B550I, B650I, Z790I)."
+      },
+      "Micro-ATX": {
+        "regex": "(?:\\bmicro[\\s-]*atx\\b|\\bm-?atx\\b|\\bu-?atx\\b|(?<![a-z0-9])[abhxz]\\d{3}e?m(?![a-z0-9]))",
+        "note": "Incluye modelos terminados en M (B550M, B760M, A520M-K, B650M-H)."
+      },
+      "ATX": {
+        "regex": "(?<![a-z0-9])(?<!micro[\\s-])(?<!mini[\\s-])(?<!m[\\s-])(?<!e[\\s-])atx(?![a-z0-9])",
+        "default_if_chipset_known_and_nothing_else_matched": true
+      }
+    },
+    "case_detection": {
+      "supports_multiple_listed": true,
+      "pick": "largest_listed_form_factor",
+      "explicit": {
+        "ATX": {
+          "regex": "(?<![a-z0-9])(?<!micro[\\s-])(?<!mini[\\s-])(?<!m[\\s-])(?<!e[\\s-])atx(?![a-z0-9])"
+        },
+        "Micro-ATX": {
+          "regex": "(?:\\bmicro[\\s-]*atx\\b|\\bm-?atx\\b|\\bu-?atx\\b)"
+        },
+        "Mini-ITX": {
+          "regex": "(?:\\bmini[\\s-]*itx\\b|\\bm-?itx\\b|(?<![a-z0-9])itx(?![a-z0-9]))"
+        }
+      },
+      "size_hints_fallback": {
+        "confidence": "low",
+        "ATX": "\\b(?:full|mid|medium)[\\s-]*tower\\b|\\btorre\\s*(?:completa|media)\\b",
+        "Micro-ATX": "\\b(?:mini|micro)[\\s-]*tower\\b|\\btorre\\s*(?:mini|pequena)\\b",
+        "Mini-ITX": "\\b(?:sff|slim|small\\s*form\\s*factor|cubo|cube)\\b"
+      }
+    },
+    "compatibility": {
+      "ATX": {
+        "accepts": [
+          "ATX",
+          "Micro-ATX",
+          "Mini-ITX"
+        ],
+        "warn_orange_if": []
+      },
+      "Micro-ATX": {
+        "accepts": [
+          "Micro-ATX",
+          "Mini-ITX"
+        ],
+        "warn_orange_if": [
+          "ATX"
+        ]
+      },
+      "Mini-ITX": {
+        "accepts": [
+          "Mini-ITX"
+        ],
+        "warn_orange_if": [
+          "ATX",
+          "Micro-ATX"
+        ]
+      }
+    },
+    "on_mismatch": {
+      "level": "orange",
+      "blocking": false,
+      "message": "La placa madre {mobo_form_factor} no entra en un gabinete {case_form_factor}. Elige un gabinete {mobo_form_factor} o una placa {case_form_factor}.",
+      "message_by_pair": {
+        "Micro-ATX|ATX": "Tu gabinete es Micro-ATX y la placa es ATX estandar: no entrara. Elige un gabinete ATX o una placa Micro-ATX."
+      }
+    },
+    "unknown_form_factor": {
+      "level": "yellow",
+      "blocking": false,
+      "message": "No pudimos identificar el formato de {slot_label}. Verifica que la placa entre en el gabinete."
+    }
+  },
+  "limites_ranuras": {
+    "descripcion": "Maximo de modulos RAM (DIMM) y de puertos M.2 NVMe segun la placa.",
+    "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)",
+    "applies_to_slots": [
+      "ram",
+      "storage"
+    ],
+    "level": "orange",
+    "blocking": false,
+    "ram": {
+      "explicit_slot_count_regex": "\\b([1-8])\\s*(?:x\\s*)?(?:ranuras?|slots?|dimm)\\b",
+      "known_two_slot_mobo_regex": "(?<![a-z0-9])(?:a520m|h610m|a320m|b450m[\\s_-]*a|b650m[\\s_-]*h)(?![a-z0-9])",
+      "default_slots": 4,
+      "quantity_formula": "sum(modules_per_product * selected_quantity)",
+      "modules_per_product_regex": "\\b([1-8])\\s*x\\s*\\d{1,3}\\s*gb\\b",
+      "on_exceeds_slots": {
+        "level": "orange",
+        "blocking": false,
+        "message": "La placa madre admite hasta {mobo_ram_slots} modulos de RAM y elegiste {ram_modules}."
+      },
+      "dual_channel_tip": {
+        "level": "yellow",
+        "blocking": false,
+        "condition": "total_ram_modules == 1 and mobo_ram_slots >= 2",
+        "message": "Elegiste un solo modulo de RAM. Agrega un segundo modulo compatible para activar Dual Channel."
+      }
+    },
+    "m2": {
+      "explicit_slot_count_regex": "\\b([1-6])\\s*(?:x\\s*)?(?:puertos?|slots?|ranuras?)?\\s*(?:m\\.?2|nvme)\\b|\\b(?:m\\.?2|nvme)\\s*(?:slots?|ranuras?)?\\s*(?:x\\s*)?([1-6])\\b",
+      "chipset_defaults": [
+        {
+          "chipsets": [
+            "a320",
+            "a520",
+            "h410",
+            "h510",
+            "h610"
+          ],
+          "slots": 1,
+          "regex": "(?<![a-z0-9])(?:a320|a520|h410|h510|h610)[a-z]?(?![0-9])"
+        },
+        {
+          "chipsets": [
+            "b350",
+            "b450",
+            "b550",
+            "b460",
+            "b560",
+            "b660",
+            "b760",
+            "a620",
+            "b650",
+            "b840",
+            "b850"
+          ],
+          "slots": 2,
+          "regex": "(?<![a-z0-9])(?:b350|b450|b550|b460|b560|b660|b760|a620|b650|b840|b850)[a-z]?(?![0-9])"
+        },
+        {
+          "chipsets": [
+            "x370",
+            "x470",
+            "x570",
+            "z490",
+            "z590",
+            "x670",
+            "x870",
+            "z690",
+            "z790",
+            "z890"
+          ],
+          "slots": 3,
+          "regex": "(?<![a-z0-9])(?:x370|x470|x570|z490|z590|x670|x870|z690|z790|z890)[a-z]?(?![0-9])"
+        }
+      ],
+      "form_factor_defaults": {
+        "mini_itx": 2,
+        "micro_atx": 2,
+        "atx": 3
+      },
+      "resolution_order": [
+        "explicit_slot_count",
+        "chipset_default",
+        "form_factor_default",
+        "unknown"
+      ],
+      "on_exceeds_slots": {
+        "level": "orange",
+        "blocking": false,
+        "message": "La placa madre tiene un estimado de {mobo_m2_slots} puertos M.2 y elegiste {m2_drives} unidades NVMe M.2."
+      },
+      "note": "Los valores derivados de chipset o formato son estimaciones, no especificaciones del modelo exacto; prevalece siempre el conteo explicito del producto."
+    }
+  },
+  "holguras_fisicas": {
+    "descripcion": "Largo de GPU / alto de cooler / radiador vs limites del gabinete.",
+    "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)",
+    "applies_when": "case.slot_filled and any_of(mobo, gpu, cooler).slot_filled",
+    "level": "orange",
+    "blocking": false,
+    "normalization_note": "Los Regex esperan el texto normalizado por _meta.normalization y se aplican solo al slot indicado.",
+    "form_factor_patterns": {
+      "case": {
+        "detection_order": [
+          "full_tower",
+          "mid_tower",
+          "mini_itx",
+          "micro_atx",
+          "atx"
+        ],
+        "mini_itx": "\\b(?:mini[\\s-]*itx|m-?itx)\\b",
+        "micro_atx": "\\b(?:micro[\\s-]*atx|m-?atx|u-?atx)\\b",
+        "atx": "(?<!micro\\s)(?<!micro-)(?<!mini\\s)(?<!mini-)(?<!m-)(?<!u-)\\batx\\b",
+        "mid_tower": "\\bmid[\\s-]*tower\\b",
+        "full_tower": "\\bfull[\\s-]*tower\\b"
+      },
+      "mobo": {
+        "detection_order": [
+          "mini_itx",
+          "micro_atx",
+          "atx"
+        ],
+        "mini_itx": "\\b(?:mini[\\s-]*itx|m-?itx)\\b|(?<![a-z0-9])(?:a320|b350|x370|b450|x470|a520|b550|x570|a620|b650|x670|b840|b850|x870|h410|b460|h470|h510|b560|z490|z590|h610|b660|h670|b760|z690|z790|h810|b860|h870|z890)i(?![a-z0-9])",
+        "micro_atx": "\\b(?:micro[\\s-]*atx|m-?atx|u-?atx)\\b|(?<![a-z0-9])[abhxz]\\d{3}[a-z]?m(?![a-z0-9])",
+        "atx": "(?<!micro\\s)(?<!micro-)(?<!mini\\s)(?<!mini-)(?<!m-)(?<!u-)\\batx\\b"
+      }
+    },
+    "case_supports": {
+      "full_tower": [
+        "ATX",
+        "Micro-ATX",
+        "Mini-ITX"
+      ],
+      "mid_tower": [
+        "ATX",
+        "Micro-ATX",
+        "Mini-ITX"
+      ],
+      "ATX": [
+        "ATX",
+        "Micro-ATX",
+        "Mini-ITX"
+      ],
+      "Micro-ATX": [
+        "Micro-ATX",
+        "Mini-ITX"
+      ],
+      "Mini-ITX": [
+        "Mini-ITX"
+      ]
+    },
+    "gpu": {
+      "length_mm_patterns": [
+        {
+          "id": "explicit_gpu_length",
+          "regex": "\\b(?:largo|longitud|length)\\s*[:=]?\\s*(\\d{3})\\s*mm\\b"
+        },
+        {
+          "id": "gpu_dimension_label",
+          "regex": "\\bgpu\\s*(?:length|largo)\\s*[:=]?\\s*(\\d{3})\\s*mm\\b"
+        }
+      ],
+      "fan_count_patterns": [
+        {
+          "fans": 2,
+          "regex": "\\b(?:2|dual)[\\s-]*(?:fan|ventiladores?)\\b"
+        },
+        {
+          "fans": 3,
+          "regex": "\\b(?:3|triple)[\\s-]*(?:fan|ventiladores?)\\b"
+        }
+      ],
+      "case_max_length_mm_regex": "\\b(?:max(?:imo)?\\s*(?:gpu|tarjeta\\s*grafica)|(?:gpu|tarjeta\\s*grafica)\\s*max(?:imo)?)\\s*[:=]?\\s*(\\d{3})\\s*mm\\b"
+    },
+    "cooler": {
+      "aio_radiator_mm_regex": "\\b(?:aio|radiador|radiator|refrigeracion\\s*liquida)[^0-9]{0,16}(120|240|360)\\s*mm\\b|\\b(120|240|360)\\s*mm[^0-9]{0,16}(?:aio|radiador|radiator)\\b",
+      "case_max_radiator_mm_regex": "\\b(?:max(?:imo)?\\s*(?:radiador|radiator)|(?:radiador|radiator)\\s*max(?:imo)?)\\s*[:=]?\\s*(120|240|360)\\s*mm\\b",
+      "height_mm_regex": "\\b(?:alto|altura|height)\\s*[:=]?\\s*(\\d{2,3})\\s*mm\\b",
+      "case_max_height_mm_regex": "\\b(?:max(?:imo)?\\s*(?:cooler|disipador)|(?:cooler|disipador)\\s*max(?:imo)?)\\s*[:=]?\\s*(\\d{2,3})\\s*mm\\b"
+    },
+    "on_mobo_case_mismatch": {
+      "level": "orange",
+      "blocking": false,
+      "message": "El formato {mobo_form_factor} de la placa puede no caber en el gabinete {case_form_factor}. Confirma las dimensiones exactas antes de comprar."
+    },
+    "on_gpu_length_exceeded": {
+      "level": "orange",
+      "blocking": false,
+      "condition": "gpu_length_mm > case_max_gpu_length_mm",
+      "message": "La tarjeta grafica mide {gpu_length_mm} mm y supera el espacio maximo de {case_max_gpu_length_mm} mm del gabinete."
+    },
+    "on_cooler_clearance_exceeded": {
+      "level": "orange",
+      "blocking": false,
+      "condition": "cooler_radiator_mm > case_max_radiator_mm or cooler_height_mm > case_max_cooler_height_mm",
+      "message": "El cooler o radiador puede exceder el espacio disponible en el gabinete. Verifica las medidas del fabricante."
+    },
+    "unknown_dimensions": {
+      "level": "yellow",
+      "blocking": false,
+      "message": "No hay dimensiones suficientes para confirmar el espacio fisico. Revisa las fichas tecnicas del gabinete y los componentes."
+    },
+    "notes": "Mini-ITX, Micro-ATX, ATX, Mid-Tower y Full-Tower se comparan solo cuando se identifican en los slots correspondientes. Largo GPU y medidas de radiador/altura requieren valores explicitos; el numero de ventiladores es una pista, no sustituye la longitud en mm."
+  },
+  "conectores_poder": {
+    "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)",
+    "safety_margin": 0.25,
+    "system_base_watts": 100,
+    "gpu_16_pin_required_regex": "\\b(?:12v.?hpwr|12\\s*\\+\\s*4\\s*[- ]?pin|16\\s*[- ]?pin)\\b",
+    "psu_16_pin_present_regex": "\\b(?:12v.?hpwr|12\\s*\\+\\s*4\\s*[- ]?pin|16\\s*[- ]?pin)\\b",
+    "gpu_gold_required_regex": "\\b(?:requires?|requiere|recommended|recomendad[oa]s?)[^0-9]{0,24}80\\s*(?:plus|\\+)\\s*gold\\b",
+    "psu_gold_certification_regex": "\\b80\\s*(?:plus|\\+)\\s*gold\\b",
+    "psu_basic_certification_regex": "\\b80\\s*(?:plus|\\+)\\s*(?:white|standard|bronze)\\b|\\bbronze\\b",
+    "on_connector_missing": {
+      "level": "yellow",
+      "blocking": false,
+      "condition": "gpu_requires_16_pin and not psu_has_16_pin",
+      "message": "La GPU requiere conector 12VHPWR/16-pin y no se detecta en la fuente elegida. Confirma el conector nativo o un adaptador aprobado."
+    },
+    "on_gold_requirement_unmet": {
+      "level": "yellow",
+      "blocking": false,
+      "condition": "gpu_requires_gold and not psu_is_gold",
+      "message": "La GPU recomienda una fuente 80 Plus Gold y la fuente seleccionada no confirma esa certificacion."
+    },
+    "on_power_quality_unknown_or_basic": {
+      "level": "yellow",
+      "blocking": false,
+      "condition": "gpu_requires_16_pin and (psu_is_basic or psu_certification_unknown)",
+      "message": "Para esta GPU de alto consumo, considera una fuente de calidad 80 Plus Gold con potencia y conectores adecuados."
+    },
+    "notes": "La certificacion 80 Plus no garantiza calidad ni compatibilidad por si sola. Un aviso por datos ausentes significa verificar ficha tecnica; no prueba que falte el conector."
+  },
+  "recomendaciones": {
+    "descripcion": "Consejos inteligentes (solo HDD, respaldo de energia).",
+    "origen": "pc_compatibility_rules v1.1.0 (esquema Kotlin/EN)",
+    "hdd_only": {
+      "level": "yellow",
+      "blocking": false,
+      "hdd_regex": "\\b(?:hdd|disco\\s*duro|hard\\s*disk\\s*drive)\\b",
+      "ssd_regex": "\\b(?:ssd|nvme|m\\.?2|solid\\s*state\\s*drive|disco\\s*solido)\\b",
+      "condition": "hdd_selected and not ssd_selected",
+      "message": "Solo elegiste almacenamiento HDD. Agrega un SSD NVMe o SATA para instalar el sistema operativo y mejorar los tiempos de inicio."
+    },
+    "power_backup": {
+      "level": "yellow",
+      "blocking": false,
+      "system_base_watts": 50,
+      "safety_margin": 0.25,
+      "condition": "cpu_or_gpu_selected",
+      "ups_threshold_watts": 450,
+      "recommended_output_watts_formula": "ceil((cpu_watts + gpu_watts + system_base_watts) * (1 + safety_margin))",
+      "message_ups": "El consumo estimado es {estimated_watts} W. Considera un UPS con salida de al menos {recommended_backup_watts} W.",
+      "message_stabilizer": "Considera un UPS o estabilizador dimensionado para el consumo estimado de {estimated_watts} W.",
+      "note": "La carga real varia por modelo y uso; comprueba potencia de salida en W del UPS, no solo el valor en VA.",
+      "nota_umbral": "ups_threshold_watts: hasta ese consumo estimado se sugiere un UPS (message_ups); por encima, UPS o estabilizador (message_stabilizer). Interpretacion del motor; v1.1.0 no la define."
+    }
+  },
+  "modelos_3d": {
+    "nota": "Elige la variante del parts_manifest.json segun el texto del producto. Si ninguna coincide, usar 'default'. Orden = prioridad (primer match); 'almacenamiento': SATA 2.5\" solo si no menciona NVMe/PCIe. 'variantes_manuales' no tienen regex: se eligen desde la UI.",
+    "gabinete": [
+      {
+        "variante": "gamer_vidrio",
+        "archivo": "parts/gabinete_gamer_vidrio.glb",
+        "patron": "(?<![a-z0-9])(?:vidrio|templado|tempered|glass|cristal)(?![a-z0-9])"
+      },
+      {
+        "variante": "negro",
+        "archivo": "parts/gabinete_negro.glb",
+        "patron": "(?<![a-z0-9])(?:negro|black)(?![a-z0-9])"
+      },
+      {
+        "variante": "default",
+        "archivo": "parts/gabinete.glb",
+        "patron": ".*"
+      }
+    ],
+    "ram": [
+      {
+        "variante": "rgb",
+        "archivo": "parts/ram_rgb.glb",
+        "patron": "(?<![a-z0-9])(?:rgb|argb|lights?|trident\\s*z|vengeance\\s*rgb)(?![a-z0-9])"
+      },
+      {
+        "variante": "default",
+        "archivo": "parts/ram.glb",
+        "patron": ".*"
+      }
+    ],
+    "cooler": [
+      {
+        "variante": "liquida",
+        "archivo": "parts/cooler_liquida.glb",
+        "patron": "(?<![a-z0-9])(?:aio|liquid[ao]?|water\\s*cool\\w*|refrigeracion\\s*liquida|kraken|ml\\s*\\d{3}|h\\d{2,3}i)(?![a-z0-9])"
+      },
+      {
+        "variante": "torre",
+        "archivo": "parts/cooler_torre.glb",
+        "patron": "(?<![a-z0-9])(?:torre|tower|heat\\s*pipes?|heatpipes?|hyper\\s*212|ak\\s*\\d{3}|assassin|dark\\s*rock|nh-[a-z]\\d{1,2}|peerless|phantom\\s*spirit|fera)"
+      },
+      {
+        "variante": "stock",
+        "archivo": "parts/cooler_stock.glb",
+        "patron": ".*"
+      }
+    ],
+    "gpu": [
+      {
+        "variante": "2fan",
+        "archivo": "parts/gpu_compacta.glb",
+        "patron": "(?<![a-z0-9])(?:dual|2\\s*-?\\s*(?:fan|ventiladores?)|doble\\s*ventilador|ventus\\s*2x|mini|itx|low\\s*profile|compact[ao]?)(?![a-z0-9])"
+      },
+      {
+        "variante": "3fan",
+        "archivo": "parts/gpu.glb",
+        "patron": ".*"
+      }
+    ],
+    "almacenamiento": [
+      {
+        "variante": "sata",
+        "archivo": "parts/ssd_sata.glb",
+        "patron": "^(?!.*(?:nvme|pcie|pci e)).*(?<![a-z0-9])(?:sata|2\\.5)(?![a-z0-9])"
+      },
+      {
+        "variante": "nvme",
+        "archivo": "parts/ssd.glb",
+        "patron": "(?<![a-z0-9])(?:nvme|m\\.?2|pcie|pci e|gen\\s*[345])(?![a-z0-9])"
+      },
+      {
+        "variante": "default",
+        "archivo": "parts/ssd.glb",
+        "patron": ".*"
+      }
+    ],
+    "placa": [
+      {
+        "variante": "default",
+        "archivo": "parts/placa.glb",
+        "patron": ".*"
+      }
+    ],
+    "cpu": [
+      {
+        "variante": "default",
+        "archivo": "parts/cpu.glb",
+        "patron": ".*"
+      }
+    ],
+    "psu": [
+      {
+        "variante": "default",
+        "archivo": "parts/psu.glb",
+        "patron": ".*"
+      }
+    ],
+    "variantes_manuales": {
+      "gabinete": {
+        "gamer_vidrio_v2": "parts/gabinete_gamer_vidrio_v2.glb"
+      }
+    }
+  },
+  "schema_version": "2.0.0"
+}

@@ -1,0 +1,13 @@
+<resources>
+    <color name="brand_splash">#0B0E14</color>
+    <color name="brand_obsidian">#F1F5FB</color>
+    <color name="brand_surface">#CCFFFFFF</color>
+    <color name="brand_blue">#1D63FF</color>
+    <color name="brand_cyan">#0284C7</color>
+    <color name="admin_emerald">#059669</color>
+    <color name="brand_text_primary">#0F172A</color>
+    <color name="brand_text_secondary">#475569</color>
+    <color name="voucher_close_surface">#EBFFFFFF</color>
+    <color name="network_banner_surface">#EBFFFFFF</color>
+    <color name="network_offline">#F59E0B</color>
+</resources>
