@@ -4,9 +4,11 @@ const path = require('path');
 const projectRoot = __dirname;
 const assetsRoot = path.join(projectRoot, 'app', 'src', 'main', 'assets', '3d');
 const manifestPath = path.join(assetsRoot, 'parts_manifest.json');
+const anchorsPath = path.join(assetsRoot, 'parts', 'anchors.json');
 const errors = [];
 const warnings = [];
 const parsedFiles = new Map();
+let anchorConfig = {};
 
 function fail(message) {
   errors.push(message);
@@ -351,8 +353,12 @@ function categoryPathError(slot, file) {
 
 function checkPlausibleSize(slot, size, file) {
   const largest = Math.max(...size);
-  if (slot === 'gpu' && (largest < 0.20 || largest > 0.40)) {
+  const compactGpu = slot === 'gpu' && path.basename(file).toLowerCase() === 'gpu_compacta.glb';
+  if (slot === 'gpu' && !compactGpu && (largest < 0.20 || largest > 0.40)) {
     warnings.push(`${file}: GPU, dimensión mayor ${largest.toFixed(3)} m; referencia aproximada 0.25–0.35 m.`);
+  }
+  if (compactGpu && (largest < 0.15 || largest > 0.22)) {
+    warnings.push(`${file}: GPU compacta, dimensión mayor ${largest.toFixed(3)} m; referencia aproximada 0.16–0.21 m.`);
   }
   if (slot === 'ram' && (largest < 0.10 || largest > 0.19)) {
     warnings.push(`${file}: RAM, dimensión mayor ${largest.toFixed(3)} m; referencia aproximada 0.13–0.15 m.`);
@@ -368,8 +374,10 @@ function printMountAnchors(manifest, caseReference) {
     const anchors = definition.anchors || (definition.anchor ? [definition.anchor] : []);
     for (const anchor of anchors) {
       const matrix = gltf.nodeMatrices.get(anchor);
-      if (!matrix) continue;
-      const position = [matrix[12], matrix[13], matrix[14]];
+      const position = matrix
+        ? [matrix[12], matrix[13], matrix[14]]
+        : virtualAnchorPosition(caseReference.variant, anchor);
+      if (!position) continue;
       const line =
         `  mount ${slot}/${anchor}: ` +
         `(${formatVector(position)}) m`;
@@ -406,13 +414,80 @@ function printMountAnchors(manifest, caseReference) {
   }
 }
 
+function validateProfileBounds(manifest) {
+  const checkedSlots = new Set(['cooler', 'gpu', 'ram', 'ssd', 'ssd_sata']);
+  const cases = Object.entries(manifest.case?.variants || {});
+  for (const [caseVariant, caseFile] of cases) {
+    const caseGltf = parseGlb(resolveAsset(caseFile));
+    for (const [slot, definition] of Object.entries(manifest.slots || {})) {
+      if (!checkedSlots.has(slot)) continue;
+      const anchors = definition.anchors || (definition.anchor ? [definition.anchor] : []);
+      for (const [variant, value] of Object.entries(definition.variants || {})) {
+        const file = fileFromVariant(value);
+        if (!file) continue;
+        const model = parseGlb(resolveAsset(file));
+        const profile = value && typeof value === 'object'
+          ? value.caseProfiles?.[caseVariant]
+          : null;
+        const transform = value && typeof value === 'object'
+          ? { ...value, ...(profile || {}) }
+          : profile || {};
+        const bounds = transformedBounds(model, transform);
+        const margin = 0.005;
+        for (const [anchorIndex, anchorName] of anchors.entries()) {
+          const matrix = caseGltf.nodeMatrices.get(anchorName);
+          const anchor = matrix
+            ? [matrix[12], matrix[13], matrix[14]]
+            : virtualAnchorPosition(caseVariant, anchorName);
+          if (!anchor) {
+            fail(`${slot}/${variant} en ${caseVariant}: falta el ancla ${anchorName}.`);
+            continue;
+          }
+          const min = bounds.min.map((value, axis) => value + anchor[axis]);
+          const max = bounds.max.map((value, axis) => value + anchor[axis]);
+          const outside = [0, 1, 2].some((axis) =>
+            min[axis] < caseGltf.bounds.min[axis] + margin ||
+            max[axis] > caseGltf.bounds.max[axis] - margin
+          );
+          if (outside) {
+            fail(
+              `${slot}/${variant} en ${caseVariant} (ancla ${anchorIndex + 1}): ` +
+              `bbox min=(${formatVector(min)}) max=(${formatVector(max)}) m ` +
+              `fuera del gabinete con margen ${margin.toFixed(3)} m.`
+            );
+          }
+        }
+      }
+    }
+  }
+}
+
 function main() {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  anchorConfig = JSON.parse(fs.readFileSync(anchorsPath, 'utf8'));
   const references = collectReferences(manifest);
   const requiredAnchors = new Set();
+  const virtualAnchorNames = new Set(
+    Object.entries(anchorConfig)
+      .filter(([, value]) => Array.isArray(value) && value.length === 3)
+      .map(([name]) => name)
+  );
+  for (const profile of Object.values(anchorConfig.caseProfiles || {})) {
+    for (const anchor of Object.keys(profile)) virtualAnchorNames.add(anchor);
+  }
   for (const definition of Object.values(manifest.slots || {})) {
-    if (definition.anchor) requiredAnchors.add(definition.anchor);
-    for (const anchor of definition.anchors || []) requiredAnchors.add(anchor);
+    if (definition.anchor && !virtualAnchorNames.has(definition.anchor)) {
+      requiredAnchors.add(definition.anchor);
+    }
+    for (const anchor of definition.anchors || []) {
+      if (!virtualAnchorNames.has(anchor)) requiredAnchors.add(anchor);
+    }
+  }
+  for (const anchor of virtualAnchorNames) {
+    const position = virtualAnchorPosition('default', anchor);
+    if (!position || position.length !== 3 || position.some((value) => !Number.isFinite(value))) {
+      fail(`Ancla virtual ${anchor}: falta una posición 3D válida en ${path.relative(projectRoot, anchorsPath)}.`);
+    }
   }
 
   for (const ref of references) {
@@ -473,6 +548,8 @@ function main() {
     }
   }
 
+  validateProfileBounds(manifest);
+
   for (const warning of warnings) console.warn(`WARN: ${warning}`);
   if (errors.length) {
     for (const error of errors) console.error(`ERROR: ${error}`);
@@ -484,3 +561,8 @@ function main() {
 }
 
 main();
+
+function virtualAnchorPosition(caseVariant, anchor) {
+  const profile = anchorConfig.caseProfiles?.[caseVariant];
+  return profile?.[anchor] || anchorConfig[anchor] || null;
+}

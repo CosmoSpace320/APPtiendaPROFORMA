@@ -77,6 +77,7 @@ class BuildPcActivity : AppCompatActivity() {
     private var showAllOptions = false
     private var orderRequestInFlight = false
     private var products: List<Product> = emptyList()
+    private var stageHintText = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -261,7 +262,7 @@ class BuildPcActivity : AppCompatActivity() {
         val matching = if (showAllOptions) candidates else compatible
         val options = listOf(ProductOption(null, "Omitir esta categoría")) +
             matching.map { ProductOption(it, "${it.nombre} · ${formatPrice(it.precio)}") }
-        hintText.text = when {
+        stageHintText = when {
             products.isEmpty() -> "No se pudieron cargar productos del catálogo."
             candidates.isNotEmpty() && compatible.isEmpty() && !showAllOptions ->
                 "No hay opciones compatibles con la selección actual."
@@ -269,6 +270,7 @@ class BuildPcActivity : AppCompatActivity() {
                 "Aún no hay productos disponibles en esta categoría. Puedes omitirla y continuar."
             else -> "Elige un componente disponible del catálogo."
         }
+        hintText.text = stageHintText
         bindingStep = true
         val adapter = ArrayAdapter(this, R.layout.spinner_item, options)
         adapter.setDropDownViewResource(R.layout.spinner_dropdown_item)
@@ -285,6 +287,7 @@ class BuildPcActivity : AppCompatActivity() {
         renderSelectedProduct(step.slot)
         findViewById<View>(R.id.btnBuildPcPrevious).isEnabled = currentStage > 0
         findViewById<View>(R.id.btnBuildPcNext).isEnabled = currentStage < stages.lastIndex
+        renderStorageModelWarning()
     }
 
     private fun filterCompatible(
@@ -375,6 +378,7 @@ class BuildPcActivity : AppCompatActivity() {
         totalText.animatePrice(priorTotal, currentTotal)
         renderSelectedProduct(step.slot)
         renderCompatibility()
+        renderStorageModelWarning()
     }
 
     private fun updateSecondSelection(position: Int) {
@@ -394,6 +398,7 @@ class BuildPcActivity : AppCompatActivity() {
         totalText.animatePrice(priorTotal, currentTotal)
         renderSelectedProduct(slot)
         renderCompatibility()
+        renderStorageModelWarning()
     }
 
     private fun bindSecondSpinner(slot: String, currentSecond: Product?) {
@@ -433,6 +438,16 @@ class BuildPcActivity : AppCompatActivity() {
     }
 
     private fun variantFor(slot: String, product: Product): String {
+        if (slot == "ram") {
+            val identity = PcCompatibilityBrain.normalizeText(
+                "${product.nombre} ${product.modelo.orEmpty()}"
+            )
+            return if (
+                Regex("(?<![a-z0-9])(?:rgb|argb)(?![a-z0-9])").containsMatchIn(identity)
+            ) "rgb" else "default"
+        }
+        if (slot == "ssd" && PcCompatibilityBrain.profile(product).isHdd) return "hdd"
+
         val category = when (slot) {
         "ssd" -> "almacenamiento"
         "placa" -> "placa"
@@ -458,8 +473,6 @@ class BuildPcActivity : AppCompatActivity() {
             .containsMatchIn(name) -> "liquida"
         slot == "cooler" && Regex("(?<![a-z0-9])(?:torre|tower|heat\\s*pipes?|heatpipes?|hyper\\s*212|ak\\s*\\d{3}|assassin|dark\\s*rock|nh-[a-z]\\d{1,2}|peerless|phantom\\s*spirit|fera)")
             .containsMatchIn(name) -> "torre"
-        slot == "ram" && Regex("(?<![a-z0-9])(?:rgb|argb|lights?|trident\\s*z|vengeance\\s*rgb)(?![a-z0-9])")
-            .containsMatchIn(name) -> "rgb"
         slot == "case" && Regex("(?<![a-z0-9])(?:vidrio|templado|tempered|glass|cristal)(?![a-z0-9])")
             .containsMatchIn(name) && Regex("(?<![a-z0-9])(?:v2|version\\s*2)(?![a-z0-9])")
             .containsMatchIn(name) -> "gamer_vidrio_v2"
@@ -646,6 +659,19 @@ class BuildPcActivity : AppCompatActivity() {
         totalText.animatePrice(priorTotal, currentTotal)
         renderSelectedProduct(slot)
         renderCompatibility()
+        renderStorageModelWarning()
+    }
+
+    private fun renderStorageModelWarning() {
+        if (stages[currentStage].slot != "ssd") return
+        val includesHdd = multiSelections["ssd"].orEmpty().any {
+            PcCompatibilityBrain.profile(it).isHdd
+        }
+        hintText.text = if (includesHdd) {
+            "Aviso: el HDD se conserva en la proforma, pero no tiene modelo 3D disponible."
+        } else {
+            stageHintText
+        }
     }
 
     private fun changeQuantity(delta: Int) {

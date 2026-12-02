@@ -2547,7 +2547,7 @@
       {
         "variante": "rgb",
         "archivo": "parts/ram_rgb.glb",
-        "patron": "(?<![a-z0-9])(?:rgb|argb|lights?|trident\\s*z|vengeance\\s*rgb)(?![a-z0-9])"
+        "patron": "(?<![a-z0-9])(?:rgb|argb)(?![a-z0-9])"
       },
       {
         "variante": "default",

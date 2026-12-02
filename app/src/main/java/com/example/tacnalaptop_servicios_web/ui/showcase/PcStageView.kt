@@ -318,10 +318,20 @@ class PcStageView @JvmOverloads constructor(
     }
 
     private fun enqueue(script: String) {
-        if (ready) {
-            webView?.evaluateJavascript(script, null)
+        val viewer = webView
+        if (ready && viewer != null) {
+            viewer.evaluateJavascript(script, null)
         } else {
             pendingCommands += script
+        }
+    }
+
+    private fun flushPendingCommands() {
+        val viewer = webView ?: return
+        while (pendingCommands.isNotEmpty()) {
+            val commands = pendingCommands.toList()
+            pendingCommands.clear()
+            commands.forEach { script -> viewer.evaluateJavascript(script, null) }
         }
     }
 
@@ -332,10 +342,7 @@ class PcStageView @JvmOverloads constructor(
             when (event.optString("type")) {
                 "ready" -> {
                     ready = true
-                    pendingCommands.toList().forEach { script ->
-                        webView?.evaluateJavascript(script, null)
-                    }
-                    pendingCommands.clear()
+                    flushPendingCommands()
                 }
                 "sceneReady" -> showModel()
                 "partTapped" -> event.optString("slot")
@@ -348,18 +355,25 @@ class PcStageView @JvmOverloads constructor(
                         "variant=${event.optString("variant")} fallback " +
                         "path=${event.optString("path")}"
                 )
-                "partMounted" -> if (
-                    (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-                ) {
-                    Log.d(
-                        TAG,
-                        "slot=${event.optString("slot")} " +
-                            "variant=${event.optString("variant")} " +
-                            "path=${event.optString("path")} " +
-                            "position=${event.optJSONArray("position")} " +
-                            "rotation=${event.optJSONArray("rotation")} " +
-                            "scale=${event.optJSONArray("scale")}"
-                    )
+                "partMounted" -> {
+                    val slot = event.optString("slot")
+                    if (slot.isNotBlank()) {
+                        webView?.evaluateJavascript(
+                            "window.TacnaStage?.confirmPartMounted(${JSONObject.quote(slot)})",
+                            null
+                        )
+                    }
+                    if ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                        Log.d(
+                            TAG,
+                            "slot=$slot " +
+                                "variant=${event.optString("variant")} " +
+                                "path=${event.optString("path")} " +
+                                "position=${event.optJSONArray("position")} " +
+                                "rotation=${event.optJSONArray("rotation")} " +
+                                "scale=${event.optJSONArray("scale")}"
+                        )
+                    }
                 }
                 "partError" -> Log.w(
                     TAG,

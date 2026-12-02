@@ -17,6 +17,7 @@ const activeAnimations = new Set();
 const slotRevisions = new Map();
 const ghostRevisions = new Map();
 const ghostSlots = new Set();
+const pendingPartSlots = new Set();
 const requiredGhostSlots = new Set(['placa', 'cpu', 'ram', 'gpu', 'ssd', 'psu']);
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -30,6 +31,7 @@ let tableMesh;
 let deskMesh;
 let caseRoot;
 let manifest;
+let anchorConfig;
 let selectedSlot = null;
 let outlineNodes = [];
 let animationFrame = 0;
@@ -233,7 +235,15 @@ function slotPositionInRoot(root, slot, index = 0) {
   const definition = manifest?.slots?.[slot];
   const anchorName = definition?.anchors?.[index] || definition?.anchor;
   const anchor = anchorName ? root?.getObjectByName(anchorName) : null;
-  if (!anchor || !root) return null;
+  if (!root) return null;
+  if (!anchor && anchorName) {
+    const profile = anchorConfig?.caseProfiles?.[root.userData.caseVariant];
+    const position = profile?.[anchorName] || anchorConfig?.[anchorName];
+    return Array.isArray(position) && position.length === 3
+      ? new THREE.Vector3(position[0], position[1], position[2])
+      : null;
+  }
+  if (!anchor) return null;
   root.updateMatrixWorld(true);
   anchor.getWorldPosition(tempPosition);
   return root.worldToLocal(tempPosition.clone());
@@ -332,16 +342,19 @@ function setGhostSlots(ghostList) {
       .filter((slot) => requiredGhostSlots.has(slot) && manifest?.slots?.[slot])
   );
   for (const slot of ghostSlots) {
-    if (!requested.has(slot)) {
+    if (!requested.has(slot) && !pendingPartSlots.has(slot)) {
       ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
       removeGhost(slot);
+      ghostSlots.delete(slot);
     }
   }
-  ghostSlots.clear();
   for (const slot of requested) {
     ghostSlots.add(slot);
     const installed = slot === 'ram'
       ? caseRoot?.getObjectByName('part_ram_1')
+      : slot === 'ssd'
+        ? caseRoot?.getObjectByName('part_ssd') ||
+          caseRoot?.getObjectByName('part_ssd_sata')
       : caseRoot?.getObjectByName(`part_${slot}`);
     if (installed) {
       ghostSlots.delete(slot);
@@ -404,18 +417,16 @@ function resolveVariant(slot, variant) {
 function variantTransform(slot, variant) {
   const variants = manifest?.slots?.[slot]?.variants || {};
   const value = variants[variant] || variants.default;
-  return value && typeof value === 'object' ? value : null;
+  if (!value || typeof value !== 'object') return null;
+  const caseProfile = value.caseProfiles?.[caseRoot?.userData.caseVariant];
+  return caseProfile ? { ...value, ...caseProfile } : value;
 }
 
 function placePart(part, slot, variant, position) {
   const transform = variantTransform(slot, variant);
   const scale = transform?.scale || [1, 1, 1];
   const rotation = transform?.rotation || [0, 0, 0];
-  const offset = [...(transform?.offset || [0, 0, 0])];
-  if (slot === 'gpu' && caseRoot?.userData.caseVariant === 'gamer_vidrio') {
-    offset[0] = 0;
-    offset[1] = -0.04;
-  }
+  const offset = transform?.offset || [0, 0, 0];
   part.position.set(
     position.x + offset[0],
     position.y + offset[1],
@@ -480,7 +491,9 @@ async function setCase(variant = null) {
     const nextRoot = SkeletonUtils.clone(template);
     nextRoot.name = 'gabinete';
     const priorRoot = caseRoot;
-    const installedParts = priorRoot.children.filter((child) => child.userData.slot);
+    const installedParts = priorRoot.children.filter(
+      (child) => child.userData.slot && !child.name.startsWith('ghost_')
+    );
     installedParts.forEach((part) => priorRoot.remove(part));
     nextRoot.rotation.copy(priorRoot.rotation);
     nextRoot.traverse((node) => {
@@ -507,20 +520,23 @@ async function setCase(variant = null) {
     caseRoot = nextRoot;
     caseRoot.userData.caseVariant = selectedVariant;
     stageRoot.add(caseRoot);
+    forceRenderFrames();
     installedParts.forEach((part) => {
       const slot = part.userData.slot;
+      const mountSlot = part.userData.mountSlot || slot;
       const ramIndex = part.name.match(/^part_ram_(\d+)$/);
       const anchorIndex = Number(part.userData.anchorIndex) ||
         (ramIndex ? Number(ramIndex[1]) - 1 : 0);
-      const position = slotPositionInRoot(nextRoot, slot, anchorIndex);
+      const position = slotPositionInRoot(nextRoot, mountSlot, anchorIndex);
       if (position) {
-        if (slot === 'ssd' && anchorIndex > 0) position.x += 0.075;
+        if (mountSlot === 'ssd' && anchorIndex > 0) position.x += 0.075;
+        if (mountSlot === 'ssd_sata' && anchorIndex > 0) position.z += 0.075;
         part.userData.anchorIndex = anchorIndex;
-        placePart(part, slot, part.userData.variant || 'default', position);
+        placePart(part, mountSlot, part.userData.variant || 'default', position);
       } else {
         emitPartError(slot, '', `No se encontró el ancla al cambiar de gabinete.`);
       }
-      caseRoot.add(part);
+      mountPart(part, slot, part.userData.path || '');
     });
     disposeCaseMaterialCopies(priorRoot);
     modelClips = template.animations || [];
@@ -551,6 +567,35 @@ function configureSolidPart(part, slot) {
   });
 }
 
+function configureRgbRam(part) {
+  const rgbBar = part.getObjectByName('rgb_bar');
+  if (!rgbBar?.isMesh) return;
+  const source = Array.isArray(rgbBar.material) ? rgbBar.material : [rgbBar.material];
+  const materials = source.map((material) => {
+    const copy = material.clone();
+    if (copy.emissive) copy.emissive.set(0x24ffd0);
+    copy.emissiveIntensity = 1.6;
+    return copy;
+  });
+  rgbBar.material = Array.isArray(rgbBar.material) ? materials : materials[0];
+  rgbBar.userData.ownedMaterials = materials;
+}
+
+function forceRenderFrames(afterSecondFrame) {
+  renderFrame(performance.now());
+  requestAnimationFrame(() => {
+    renderFrame(performance.now());
+    afterSecondFrame?.();
+  });
+}
+
+function disposeOwnedPartMaterials(part) {
+  part.traverse((node) => {
+    node.userData.ownedMaterials?.forEach((material) => material.dispose());
+    delete node.userData.ownedMaterials;
+  });
+}
+
 function emitPartMounted(part, slot, path) {
   emit('partMounted', {
     slot,
@@ -562,20 +607,42 @@ function emitPartMounted(part, slot, path) {
   });
 }
 
-function clearSlot(slot) {
-  const revision = (slotRevisions.get(slot) || 0) + 1;
-  slotRevisions.set(slot, revision);
+function mountPart(part, slot, path) {
+  caseRoot.add(part);
+  forceRenderFrames(() => {
+    if (part.parent !== caseRoot) return;
+    emitPartMounted(part, slot, path);
+    confirmPartMounted(slot);
+  });
+}
+
+function confirmPartMounted(slot) {
+  pendingPartSlots.delete(slot);
+  ghostSlots.delete(slot);
   ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
   removeGhost(slot);
+  requestRender();
+}
+
+function clearSlot(slot, keepGhost = false) {
+  const revision = (slotRevisions.get(slot) || 0) + 1;
+  slotRevisions.set(slot, revision);
+  if (!keepGhost) {
+    ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
+    removeGhost(slot);
+  }
 
   const names = slot === 'ram'
     ? ['part_ram_1', 'part_ram_2', 'part_ram_3', 'part_ram_4']
     : slot === 'ssd'
-      ? ['part_ssd', 'part_ssd_extra']
+      ? ['part_ssd', 'part_ssd_extra', 'part_ssd_sata', 'part_ssd_sata_extra']
       : [`part_${slot}`];
   names.forEach((name) => {
     const installed = caseRoot?.getObjectByName(name);
-    if (installed) installed.parent?.remove(installed);
+    if (installed) {
+      installed.parent?.remove(installed);
+      disposeOwnedPartMaterials(installed);
+    }
   });
   if (selectedSlot === slot) removeOutline();
   requestRender();
@@ -636,14 +703,16 @@ async function setPart(slot, variant) {
   }
 
   const wasSelected = selectedSlot === slot;
-  const revision = clearSlot(slot);
+  const revision = clearSlot(slot, variant != null);
   if (variant == null) {
+    pendingPartSlots.delete(slot);
     if (requiredGhostSlots.has(slot)) {
       ghostSlots.add(slot);
       void showGhost(slot);
     }
     return;
   }
+  pendingPartSlots.add(slot);
   ghostSlots.delete(slot);
   const loaded = await loadSlotTemplate(slot, variant, revision);
   if (revision !== slotRevisions.get(slot)) return;
@@ -661,29 +730,32 @@ async function setPart(slot, variant) {
   part.name = `part_${slot}`;
   part.userData.slot = slot;
   part.userData.variant = loaded.variant;
+  part.userData.path = loaded.path;
   placePart(part, slot, loaded.variant, position);
+  if (slot === 'ram' && loaded.variant === 'rgb') configureRgbRam(part);
   configureSolidPart(part, slot);
-  caseRoot.add(part);
-  emitPartMounted(part, slot, loaded.path);
+  mountPart(part, slot, loaded.path);
   if (wasSelected) addOutline(part);
-  requestRender();
 }
 
 async function setRamVariants(variants) {
   if (!caseRoot) return;
-  const revision = clearSlot('ram');
   const selected = (Array.isArray(variants) ? variants : [])
     .map((variant) => String(variant))
     .slice(0, 2);
+  const revision = clearSlot('ram', selected.length > 0);
   if (selected.length === 0) {
+    pendingPartSlots.delete('ram');
     addRequiredGhost('ram');
     return;
   }
+  pendingPartSlots.add('ram');
   ghostSlots.delete('ram');
   const loaded = await Promise.all(
     selected.map((variant) => loadSlotTemplate('ram', variant, revision))
   );
   if (revision !== slotRevisions.get('ram')) return;
+  let mountedCount = 0;
   loaded.forEach((entry, index) => {
     if (!entry || revision !== slotRevisions.get('ram')) return;
     const position = slotPosition('ram', index);
@@ -696,49 +768,87 @@ async function setRamVariants(variants) {
     module.userData.slot = 'ram';
     module.userData.variant = entry.variant;
     module.userData.anchorIndex = index;
+    module.userData.path = entry.path;
     placePart(module, 'ram', entry.variant, position);
+    if (entry.variant === 'rgb') configureRgbRam(module);
     configureSolidPart(module, 'ram');
-    caseRoot.add(module);
-    emitPartMounted(module, 'ram', entry.path);
+    mountPart(module, 'ram', entry.path);
+    mountedCount += 1;
   });
-  if (!loaded.some(Boolean)) addRequiredGhost('ram');
+  if (mountedCount === 0) {
+    addRequiredGhost('ram');
+  }
   requestRender();
 }
 
 async function setStorageVariants(variants) {
   if (!caseRoot) return;
-  const revision = clearSlot('ssd');
   const selected = (Array.isArray(variants) ? variants : [])
     .map((variant) => String(variant))
     .slice(0, 2);
+  const revision = clearSlot('ssd', selected.length > 0);
+  slotRevisions.set('ssd_sata', revision);
   if (selected.length === 0) {
+    pendingPartSlots.delete('ssd');
     addRequiredGhost('ssd');
     return;
   }
+  pendingPartSlots.add('ssd');
   ghostSlots.delete('ssd');
   const loaded = await Promise.all(
-    selected.map((variant) => loadSlotTemplate('ssd', variant, revision))
+    selected.map(async (variant) => {
+      if (variant === 'hdd') {
+        emitPartError(
+          'ssd',
+          '',
+          'No hay un modelo 3D HDD disponible; la selección se conserva en la proforma.'
+        );
+        return null;
+      }
+      const mountSlot = variant === 'sata' ? 'ssd_sata' : 'ssd';
+      const entry = await loadSlotTemplate(mountSlot, variant, revision);
+      return entry ? { ...entry, mountSlot } : null;
+    })
   );
   if (revision !== slotRevisions.get('ssd')) return;
+  const mountIndices = new Map();
+  let mountedCount = 0;
   loaded.forEach((entry, index) => {
     if (!entry || revision !== slotRevisions.get('ssd')) return;
-    const position = slotPosition('ssd');
+    const anchorIndex = mountIndices.get(entry.mountSlot) || 0;
+    mountIndices.set(entry.mountSlot, anchorIndex + 1);
+    const position = slotPosition(entry.mountSlot, anchorIndex);
     if (!position) {
       emitPartError('ssd', entry.path, 'No se encontró el ancla para ssd.');
       return;
     }
-    if (index > 0) position.x += 0.075;
+    if (anchorIndex > 0) {
+      if (entry.mountSlot === 'ssd_sata') position.z += 0.075;
+      else position.x += 0.075;
+    }
     const drive = SkeletonUtils.clone(entry.template);
-    drive.name = index === 0 ? 'part_ssd' : 'part_ssd_extra';
+    drive.name = entry.mountSlot === 'ssd_sata'
+      ? (anchorIndex === 0 ? 'part_ssd_sata' : 'part_ssd_sata_extra')
+      : (anchorIndex === 0 ? 'part_ssd' : 'part_ssd_extra');
     drive.userData.slot = 'ssd';
+    drive.userData.mountSlot = entry.mountSlot;
     drive.userData.variant = entry.variant;
-    drive.userData.anchorIndex = index;
-    placePart(drive, 'ssd', entry.variant, position);
+    drive.userData.anchorIndex = anchorIndex;
+    drive.userData.path = entry.path;
+    placePart(drive, entry.mountSlot, entry.variant, position);
     configureSolidPart(drive, 'ssd');
-    caseRoot.add(drive);
-    emitPartMounted(drive, 'ssd', entry.path);
+    mountPart(drive, 'ssd', entry.path);
+    mountedCount += 1;
   });
-  if (!loaded.some(Boolean)) addRequiredGhost('ssd');
+  if (mountedCount === 0) {
+    const hasUnsupportedModel = selected.every((variant) => variant === 'hdd');
+    if (hasUnsupportedModel) {
+      pendingPartSlots.delete('ssd');
+      removeGhost('ssd');
+    } else {
+      addRequiredGhost('ssd');
+    }
+  }
   requestRender();
 }
 
@@ -747,7 +857,8 @@ function highlight(slot, color = 0x2ed18b) {
   if (!slot || !caseRoot) return;
   const target = slot === 'ram'
     ? caseRoot.getObjectByName('part_ram_1')
-    : caseRoot.getObjectByName(`part_${slot}`);
+    : caseRoot.getObjectByName(`part_${slot}`) ||
+      (slot === 'ssd' ? caseRoot.getObjectByName('part_ssd_sata') : null);
   if (!target) {
     selectedSlot = slot;
     requestRender();
@@ -853,8 +964,10 @@ function clearAssembly() {
   for (const child of [...caseRoot.children]) {
     if (child.userData.slot) {
       caseRoot.remove(child);
+      disposeOwnedPartMaterials(child);
     }
   }
+  pendingPartSlots.clear();
   removeOutline();
   requestRender();
 }
@@ -967,9 +1080,16 @@ function installInput() {
 }
 
 async function startAssembler() {
-  const response = await fetch(new URL('../parts_manifest.json', location.href));
-  if (!response.ok) throw new Error('No se pudo leer parts_manifest.json');
-  manifest = await response.json();
+  const [manifestResponse, anchorsResponse] = await Promise.all([
+    fetch(new URL('../parts_manifest.json', location.href)),
+    fetch(new URL('../parts/anchors.json', location.href))
+  ]);
+  if (!manifestResponse.ok) throw new Error('No se pudo leer parts_manifest.json');
+  if (!anchorsResponse.ok) throw new Error('No se pudo leer parts/anchors.json');
+  [manifest, anchorConfig] = await Promise.all([
+    manifestResponse.json(),
+    anchorsResponse.json()
+  ]);
   const gltf = await loadGltf(manifest.case.file);
   stopModelMixer();
   caseRoot = SkeletonUtils.clone(gltf.scene);
@@ -986,15 +1106,22 @@ async function startAssembler() {
     }
   });
   stageRoot.add(caseRoot);
+  forceRenderFrames();
   if (deskMesh) deskMesh.visible = false;
   syncOrbitFromCamera();
   const anchors = new Set();
   caseRoot.traverse((node) => {
     if (node.name.startsWith('slot_')) anchors.add(node.name);
   });
-  const required = ['slot_mobo', 'slot_cpu', 'slot_psu', 'slot_ssd', 'slot_ram_1'];
+  const required = Object.values(manifest.slots || {}).flatMap((definition) => (
+    definition.anchors || (definition.anchor ? [definition.anchor] : [])
+  ));
   const missing = required.filter((name) => !anchors.has(name));
-  if (missing.length > 0) throw new Error(`Faltan anclas: ${missing.join(', ')}`);
+  const virtualMissing = missing.filter((name) => {
+    const position = anchorConfig?.caseProfiles?.default?.[name] || anchorConfig?.[name];
+    return !Array.isArray(position) || position.length !== 3;
+  });
+  if (virtualMissing.length > 0) throw new Error(`Faltan anclas: ${virtualMissing.join(', ')}`);
   modelLoaded = true;
   emit('ready', { mode: 'assembler', anchors: [...anchors] });
   requestRender();
@@ -1146,6 +1273,7 @@ function stopModelMixer() {
 window.TacnaStage = {
   setPart,
   setRamVariants,
+  confirmPartMounted,
   setCase,
   setStorageVariants,
   setGhostSlots,
