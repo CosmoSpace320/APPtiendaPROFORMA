@@ -18,7 +18,8 @@ const slotLoadSeq = Object.create(null);
 const ghostRevisions = new Map();
 const ghostSlots = new Set();
 const pendingPartSlots = new Set();
-const requiredGhostSlots = new Set(['placa', 'cpu', 'ram', 'gpu', 'ssd', 'psu']);
+const pendingPartRequests = new Map();
+const requiredGhostSlots = new Set(['placa', 'cpu', 'ram', 'ssd', 'psu']);
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const tempPosition = new THREE.Vector3();
@@ -486,6 +487,20 @@ async function setCase(variant = null) {
   try {
     const template = await loadAsset(casePath);
     if (revision !== caseRevision) return;
+    const pendingRequests = [...pendingPartRequests.entries()];
+    const slots = new Set([
+      ...Object.keys(manifest?.slots || {}),
+      ...Object.keys(slotLoadSeq)
+    ]);
+    slots.forEach((slot) => {
+      slotLoadSeq[slot] = (slotLoadSeq[slot] || 0) + 1;
+    });
+    for (const slot of ghostSlots) {
+      ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
+      removeGhost(slot);
+    }
+    pendingPartSlots.clear();
+    pendingPartRequests.clear();
     const nextRoot = SkeletonUtils.clone(template);
     nextRoot.name = 'gabinete';
     nextRoot.userData.caseVariant = selectedVariant;
@@ -543,6 +558,16 @@ async function setCase(variant = null) {
     ghostSlots.forEach((slot) => {
       removeGhost(slot);
       void showGhost(slot);
+    });
+    pendingRequests.forEach(([slot, request]) => {
+      if (slot === 'cables') return;
+      if (request.kind === 'ram') {
+        void setRamVariants(request.variants);
+      } else if (request.kind === 'storage') {
+        void setStorageVariants(request.variants);
+      } else {
+        void setPart(slot, request.variant);
+      }
     });
     requestRender();
   } catch (error) {
@@ -622,11 +647,17 @@ function mountPart(part, slot, path, revision = slotLoadSeq[slot]) {
 }
 
 function confirmPartMounted(slot) {
-  pendingPartSlots.delete(slot);
+  if (slot !== 'ram' && slot !== 'ssd') pendingPartSlots.delete(slot);
   ghostSlots.delete(slot);
   ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
   removeGhost(slot);
   requestRender();
+}
+
+function finishPendingPartRequest(slot, request, revision) {
+  if (slotLoadSeq[slot] !== revision || pendingPartRequests.get(slot) !== request) return;
+  pendingPartRequests.delete(slot);
+  pendingPartSlots.delete(slot);
 }
 
 function removeInstalledParts(slot) {
@@ -713,6 +744,7 @@ async function setPart(slot, variant) {
 
   const revision = clearSlot(slot, variant != null);
   if (variant == null) {
+    pendingPartRequests.delete(slot);
     pendingPartSlots.delete(slot);
     if (requiredGhostSlots.has(slot)) {
       ghostSlots.add(slot);
@@ -721,19 +753,21 @@ async function setPart(slot, variant) {
     if (slot !== 'cables') syncCables();
     return;
   }
+  const request = { kind: 'single', variant: String(variant) };
+  pendingPartRequests.set(slot, request);
   pendingPartSlots.add(slot);
   ghostSlots.delete(slot);
   const loaded = await loadSlotTemplate(slot, variant, revision);
   if (revision !== slotLoadSeq[slot]) return;
   if (!loaded) {
-    pendingPartSlots.delete(slot);
+    finishPendingPartRequest(slot, request, revision);
     if (!caseRoot.getObjectByName(`part_${slot}`)) addRequiredGhost(slot);
     if (slot !== 'cables') syncCables();
     return;
   }
   const position = slotPosition(slot);
   if (!position) {
-    pendingPartSlots.delete(slot);
+    finishPendingPartRequest(slot, request, revision);
     emitPartError(slot, loaded.path, `No se encontró el ancla para ${slot}.`);
     if (!caseRoot.getObjectByName(`part_${slot}`)) addRequiredGhost(slot);
     if (slot !== 'cables') syncCables();
@@ -749,6 +783,7 @@ async function setPart(slot, variant) {
   configureSolidPart(part, slot);
   removeInstalledParts(slot);
   mountPart(part, slot, loaded.path, revision);
+  finishPendingPartRequest(slot, request, revision);
   if (selectedSlot === slot) addOutline(part);
   if (slot === 'cables') updateCableVisibility(part);
   else syncCables();
@@ -808,16 +843,21 @@ async function setRamVariants(variants) {
     .slice(0, 2);
   const revision = clearSlot('ram', selected.length > 0);
   if (selected.length === 0) {
+    pendingPartRequests.delete('ram');
     pendingPartSlots.delete('ram');
     addRequiredGhost('ram');
     return;
   }
+  const request = { kind: 'ram', variants: selected };
+  pendingPartRequests.set('ram', request);
   pendingPartSlots.add('ram');
   ghostSlots.delete('ram');
   const loaded = await Promise.all(
     selected.map((variant) => loadSlotTemplate('ram', variant, revision))
   );
   if (revision !== slotLoadSeq.ram) return;
+  pendingPartSlots.delete('ram');
+  if (pendingPartRequests.get('ram') === request) pendingPartRequests.delete('ram');
   let mountedCount = 0;
   loaded.forEach((entry, index) => {
     if (!entry || revision !== slotLoadSeq.ram) return;
@@ -852,11 +892,14 @@ async function setStorageVariants(variants) {
   const revision = clearSlot('ssd', selected.length > 0);
   slotLoadSeq.ssd_sata = revision;
   if (selected.length === 0) {
+    pendingPartRequests.delete('ssd');
     pendingPartSlots.delete('ssd');
     addRequiredGhost('ssd');
     syncCables();
     return;
   }
+  const request = { kind: 'storage', variants: selected };
+  pendingPartRequests.set('ssd', request);
   pendingPartSlots.add('ssd');
   ghostSlots.delete('ssd');
   const loaded = await Promise.all(
@@ -875,6 +918,8 @@ async function setStorageVariants(variants) {
     })
   );
   if (revision !== slotLoadSeq.ssd) return;
+  pendingPartSlots.delete('ssd');
+  if (pendingPartRequests.get('ssd') === request) pendingPartRequests.delete('ssd');
   const mountIndices = new Map();
   let mountedCount = 0;
   loaded.forEach((entry, index) => {
@@ -1028,6 +1073,7 @@ function clearAssembly() {
     }
   }
   pendingPartSlots.clear();
+  pendingPartRequests.clear();
   removeOutline();
   requestRender();
 }

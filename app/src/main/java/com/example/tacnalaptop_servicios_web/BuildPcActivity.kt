@@ -198,7 +198,7 @@ class BuildPcActivity : AppCompatActivity() {
                 position: Int,
                 id: Long
             ) {
-                if (!bindingSecondStep) updateSecondSelection(position)
+                if (!bindingSecondStep && position != 0) updateSecondSelection(position)
             }
         }
         totalText.text = formatPrice(0.0)
@@ -230,7 +230,23 @@ class BuildPcActivity : AppCompatActivity() {
         retryStageButton.visibility = View.GONE
         hintText.text = "Preparando el visor 3D..."
         stageView.configureAssembler()
-        stageView.setGhostSlots(requiredGhostSlots)
+        selectedProducts["case"]?.let { product ->
+            stageView.setCase(variantFor("case", product))
+        }
+        selectedProducts.forEach { (slot, product) ->
+            if (slot != "case" && slot != "ram" && slot != "ssd") {
+                stageView.setPart(slot, variantFor(slot, product))
+            }
+        }
+        selectedProducts["ram"]?.let { first ->
+            val units = multiSelections["ram"].orEmpty().ifEmpty { listOf(first) }
+            stageView.setRamVariants(units.map { variantFor("ram", it) })
+        }
+        selectedProducts["ssd"]?.let { first ->
+            val units = multiSelections["ssd"].orEmpty().ifEmpty { listOf(first) }
+            stageView.setStorageVariants(units.map { variantFor("ssd", it) })
+        }
+        stageView.setGhostSlots(requiredGhostSlots.filterNot(selectedProducts::containsKey))
         stageView.setReduceMotion()
     }
 
@@ -261,8 +277,17 @@ class BuildPcActivity : AppCompatActivity() {
         val candidates = products.filter { PcCompatibilityBrain.slotForProduct(it) == step.slot }
         val compatible = filterCompatible(step.slot, candidates)
         val matching = if (showAllOptions) candidates else compatible
-        val options = listOf(ProductOption(null, "Omitir esta categoría")) +
-            matching.map { ProductOption(it, "${it.nombre} · ${formatPrice(it.precio)}") }
+        val selected = selectedProducts[step.slot]
+        val options = mutableListOf(ProductOption(null, "Omitir esta categoría"))
+        options += matching.map { ProductOption(it, "${it.nombre} · ${formatPrice(it.precio)}") }
+        if (selected != null && options.none { it.product?.id == selected.id }) {
+            val compatibilityNote =
+                if (!showAllOptions) " · No compatible con selección actual" else ""
+            options += ProductOption(
+                selected,
+                "${selected.nombre} · ${formatPrice(selected.precio)}$compatibilityNote"
+            )
+        }
         stageHintText = when {
             products.isEmpty() -> "No se pudieron cargar productos del catálogo."
             candidates.isNotEmpty() && compatible.isEmpty() && !showAllOptions ->
@@ -277,7 +302,6 @@ class BuildPcActivity : AppCompatActivity() {
         val adapter = ArrayAdapter(this, R.layout.spinner_item, options)
         adapter.setDropDownViewResource(R.layout.spinner_dropdown_item)
         spinner.adapter = adapter
-        val selected = selectedProducts[step.slot]
         val optionIndex = options.indexOfFirst { it.product?.id == selected?.id }
         spinner.setSelection(optionIndex.coerceAtLeast(0), false)
         spinner.post {
@@ -387,6 +411,7 @@ class BuildPcActivity : AppCompatActivity() {
     }
 
     private fun updateSecondSelection(position: Int) {
+        if (position == 0) return
         val slot = stages[currentStage].slot
         if (slot != "ram" && slot != "ssd") return
         val option = secondSpinner.selectedItem as? ProductOption ?: return
@@ -407,7 +432,8 @@ class BuildPcActivity : AppCompatActivity() {
         renderStorageModelWarning()
     }
 
-    private fun bindSecondSpinner(slot: String, currentSecond: Product?) {
+    private fun bindSecondSpinner(slot: String) {
+        val currentSecond = multiSelections[slot]?.getOrNull(1)
         val candidates = products.filter { PcCompatibilityBrain.slotForProduct(it) == slot }
         val compatible = filterCompatible(
             slot,
@@ -426,10 +452,20 @@ class BuildPcActivity : AppCompatActivity() {
         val selectedIndex = options.indexOfFirst { it.product?.id == currentSecond?.id }
         bindingSecondStep = true
         val bindingGeneration = ++secondBindingGeneration
+        secondSpinner.visibility = View.VISIBLE
         val adapter = ArrayAdapter(this, R.layout.spinner_item, options)
         adapter.setDropDownViewResource(R.layout.spinner_dropdown_item)
         secondSpinner.adapter = adapter
         secondSpinner.setSelection(selectedIndex.coerceAtLeast(0), false)
+        secondSpinner.post {
+            if (bindingGeneration == secondBindingGeneration) bindingSecondStep = false
+        }
+    }
+
+    private fun hideSecondSpinner() {
+        bindingSecondStep = true
+        val bindingGeneration = ++secondBindingGeneration
+        secondSpinner.visibility = View.GONE
         secondSpinner.post {
             if (bindingGeneration == secondBindingGeneration) bindingSecondStep = false
         }
@@ -462,7 +498,7 @@ class BuildPcActivity : AppCompatActivity() {
                     .containsMatchIn(name) -> "gamer_vidrio_v2"
                 Regex("(?<![a-z0-9])(?:vidrio|templado|tempered|glass|cristal|rgb|argb|gamer|antryx)(?![a-z0-9])")
                     .containsMatchIn(name) -> "gamer_vidrio"
-                else -> "gamer_vidrio_v2"
+                else -> "negro"
             }
         }
         if (slot == "cooler" &&
@@ -614,11 +650,10 @@ class BuildPcActivity : AppCompatActivity() {
             bindBuildProductImage(R.id.ivBuildUnit2, second)
             val removeSecond = findViewById<View>(R.id.btnBuildRemoveSecond)
             removeSecond.visibility = if (second != null) View.VISIBLE else View.GONE
-            secondSpinner.visibility = if (first != null) View.VISIBLE else View.GONE
-            if (first != null) bindSecondSpinner(slot, second)
+            if (first != null) bindSecondSpinner(slot) else hideSecondSpinner()
         } else {
             findViewById<View>(R.id.btnBuildRemoveSecond).visibility = View.GONE
-            secondSpinner.visibility = View.GONE
+            hideSecondSpinner()
         }
         if (product == null) return
         findViewById<TextView>(R.id.tvSelectedBuildProductName).text = product.nombre
