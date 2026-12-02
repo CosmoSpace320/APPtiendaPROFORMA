@@ -27,6 +27,13 @@
         }
       }
     },
+    "cables": {
+      "anchor": "slot_cables_origin",
+      "variants": {
+        "default": "parts/cables_pc.glb"
+      },
+      "nota": "Cableado visible y condicionado a los componentes instalados; usa coordenadas locales del gabinete."
+    },
     "cpu": {
       "anchor": "slot_cpu",
       "variants": {

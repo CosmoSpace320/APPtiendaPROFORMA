@@ -93,9 +93,7 @@ function loadGltf(path) {
 
 function loadAsset(path) {
   return loadGltf(path).then((gltf) => {
-    const clone = gltf.scene.clone(true);
-    requestRender();
-    return clone;
+    return gltf.scene;
   });
 }
 
@@ -521,7 +519,7 @@ async function setCase(variant = null) {
     stageRoot.remove(priorRoot);
     caseRoot = nextRoot;
     stageRoot.add(caseRoot);
-    forceRenderFrames();
+    requestRender();
     installedParts.forEach((part) => {
       const slot = part.userData.slot;
       const mountSlot = part.userData.mountSlot || slot;
@@ -537,6 +535,7 @@ async function setCase(variant = null) {
       }
       mountPart(part, slot, part.userData.path || '');
     });
+    syncCables();
     disposeCaseMaterialCopies(priorRoot);
     modelClips = template.animations || [];
     mixerRoot = caseRoot;
@@ -556,13 +555,21 @@ function configureSolidPart(part, slot) {
     if (!node.isMesh) return;
     node.castShadow = true;
     node.userData.slot = slot;
-    const materials = Array.isArray(node.material) ? node.material : [node.material];
-    materials.forEach((material) => {
-      material.transparent = false;
-      material.opacity = 1;
-      material.depthWrite = true;
-      material.needsUpdate = true;
+    const sourceMaterials = Array.isArray(node.material) ? node.material : [node.material];
+    let copied = false;
+    const materials = sourceMaterials.map((material) => {
+      if (!material.transparent && material.opacity === 1 && material.depthWrite) return material;
+      const copy = material.clone();
+      copy.transparent = false;
+      copy.opacity = 1;
+      copy.depthWrite = true;
+      copy.needsUpdate = true;
+      if (!node.userData.ownedMaterials) node.userData.ownedMaterials = [];
+      node.userData.ownedMaterials.push(copy);
+      copied = true;
+      return copy;
     });
+    if (copied) node.material = Array.isArray(node.material) ? materials : materials[0];
   });
 }
 
@@ -608,11 +615,10 @@ function emitPartMounted(part, slot, path) {
 
 function mountPart(part, slot, path, revision = slotLoadSeq[slot]) {
   caseRoot.add(part);
-  forceRenderFrames(() => {
-    if (part.parent !== caseRoot || revision !== slotLoadSeq[slot]) return;
-    emitPartMounted(part, slot, path);
-    confirmPartMounted(slot);
-  });
+  if (part.parent !== caseRoot || revision !== slotLoadSeq[slot]) return;
+  emitPartMounted(part, slot, path);
+  confirmPartMounted(slot);
+  requestRender();
 }
 
 function confirmPartMounted(slot) {
@@ -705,7 +711,6 @@ async function setPart(slot, variant) {
     return setStorageVariants(variant == null ? [] : [String(variant)]);
   }
 
-  const wasSelected = selectedSlot === slot;
   const revision = clearSlot(slot, variant != null);
   if (variant == null) {
     pendingPartSlots.delete(slot);
@@ -713,6 +718,7 @@ async function setPart(slot, variant) {
       ghostSlots.add(slot);
       void showGhost(slot);
     }
+    if (slot !== 'cables') syncCables();
     return;
   }
   pendingPartSlots.add(slot);
@@ -722,6 +728,7 @@ async function setPart(slot, variant) {
   if (!loaded) {
     pendingPartSlots.delete(slot);
     if (!caseRoot.getObjectByName(`part_${slot}`)) addRequiredGhost(slot);
+    if (slot !== 'cables') syncCables();
     return;
   }
   const position = slotPosition(slot);
@@ -729,6 +736,7 @@ async function setPart(slot, variant) {
     pendingPartSlots.delete(slot);
     emitPartError(slot, loaded.path, `No se encontró el ancla para ${slot}.`);
     if (!caseRoot.getObjectByName(`part_${slot}`)) addRequiredGhost(slot);
+    if (slot !== 'cables') syncCables();
     return;
   }
   const part = SkeletonUtils.clone(loaded.template);
@@ -741,7 +749,56 @@ async function setPart(slot, variant) {
   configureSolidPart(part, slot);
   removeInstalledParts(slot);
   mountPart(part, slot, loaded.path, revision);
-  if (wasSelected) addOutline(part);
+  if (selectedSlot === slot) addOutline(part);
+  if (slot === 'cables') updateCableVisibility(part);
+  else syncCables();
+}
+
+function updateCableVisibility(part) {
+  const caseVariant = caseRoot?.userData.caseVariant || 'default';
+  const selectedLayout = caseVariant === 'gamer_vidrio'
+    ? 'layout_gamer_vidrio'
+    : 'layout_default';
+  const hasBoard = Boolean(caseRoot?.getObjectByName('part_placa'));
+  const hasPsu = Boolean(caseRoot?.getObjectByName('part_psu'));
+  const hasCpu = Boolean(caseRoot?.getObjectByName('part_cpu'));
+  const hasGpu = Boolean(caseRoot?.getObjectByName('part_gpu'));
+  const hasSata = Boolean(
+    caseRoot?.getObjectByName('part_ssd_sata') ||
+    caseRoot?.getObjectByName('part_ssd_sata_extra')
+  );
+  const layoutReady = hasBoard && hasPsu;
+  part.children.forEach((layout) => {
+    if (layout.name !== 'layout_default' && layout.name !== 'layout_gamer_vidrio') return;
+    layout.visible = layout.name === selectedLayout && layoutReady;
+    if (!layout.visible) return;
+    layout.children.forEach((bundle) => {
+      if (bundle.name === 'cable_atx24') bundle.visible = layoutReady;
+      else if (bundle.name === 'cable_eps8') bundle.visible = layoutReady && hasCpu;
+      else if (bundle.name === 'cable_sata_data' || bundle.name === 'cable_sata_power') {
+        bundle.visible = layoutReady && hasSata;
+      } else if (bundle.name === 'cable_pcie_power') {
+        bundle.visible = hasPsu && hasGpu;
+      }
+    });
+  });
+  requestRender();
+}
+
+function syncCables() {
+  if (!caseRoot) return;
+  const hasBoard = Boolean(caseRoot.getObjectByName('part_placa'));
+  const hasPsu = Boolean(caseRoot.getObjectByName('part_psu'));
+  const cables = caseRoot.getObjectByName('part_cables');
+  if (!hasBoard || !hasPsu) {
+    if (cables || pendingPartSlots.has('cables')) void setPart('cables', null);
+    return;
+  }
+  if (cables) {
+    updateCableVisibility(cables);
+    return;
+  }
+  if (!pendingPartSlots.has('cables')) void setPart('cables', 'default');
 }
 
 async function setRamVariants(variants) {
@@ -779,13 +836,12 @@ async function setRamVariants(variants) {
     placePart(module, 'ram', entry.variant, position);
     if (entry.variant === 'rgb') configureRgbRam(module);
     configureSolidPart(module, 'ram');
-    mountPart(module, 'ram', entry.path);
+    mountPart(module, 'ram', entry.path, revision);
     mountedCount += 1;
   });
   if (mountedCount === 0) {
     addRequiredGhost('ram');
   }
-  requestRender();
 }
 
 async function setStorageVariants(variants) {
@@ -798,6 +854,7 @@ async function setStorageVariants(variants) {
   if (selected.length === 0) {
     pendingPartSlots.delete('ssd');
     addRequiredGhost('ssd');
+    syncCables();
     return;
   }
   pendingPartSlots.add('ssd');
@@ -852,7 +909,7 @@ async function setStorageVariants(variants) {
       addRequiredGhost('ssd');
     }
   }
-  requestRender();
+  syncCables();
 }
 
 function highlight(slot, color = 0x2ed18b) {
@@ -998,7 +1055,11 @@ function onPointerDown(event) {
     lastY: event.clientY
   };
   dragging = pointers.size > 1;
-  canvas.setPointerCapture(event.pointerId);
+  try {
+    canvas.setPointerCapture(event.pointerId);
+  } catch {
+    clearPointerState();
+  }
   event.preventDefault();
 }
 
@@ -1019,7 +1080,6 @@ function onPointerMove(event) {
       requestRender();
     }
     pinchDistance = distance;
-    event.preventEvent?.();
     event.preventDefault();
     return;
   }
@@ -1065,11 +1125,20 @@ function onPointerUp(event) {
   event.preventDefault();
 }
 
+function clearPointerState() {
+  pointers.clear();
+  pointerDown = null;
+  pinchDistance = 0;
+  dragging = false;
+}
+
 function installInput() {
   canvas.addEventListener('pointerdown', onPointerDown, { passive: false });
   canvas.addEventListener('pointermove', onPointerMove, { passive: false });
   canvas.addEventListener('pointerup', onPointerUp, { passive: false });
-  canvas.addEventListener('pointercancel', onPointerUp, { passive: false });
+  canvas.addEventListener('pointercancel', clearPointerState);
+  canvas.addEventListener('lostpointercapture', clearPointerState);
+  window.addEventListener('blur', clearPointerState);
   canvas.addEventListener('wheel', (event) => {
     orbitRadius = THREE.MathUtils.clamp(
       orbitRadius * (event.deltaY > 0 ? 1.08 : 0.92),

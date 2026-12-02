@@ -2525,21 +2525,21 @@
     }
   },
   "modelos_3d": {
-    "nota": "Elige la variante del parts_manifest.json segun el texto del producto. Si ninguna coincide, usar 'default'. Orden = prioridad (primer match); 'almacenamiento': SATA 2.5\" solo si no menciona NVMe/PCIe. 'variantes_manuales' no tienen regex: se eligen desde la UI.",
+    "nota": "Elige la variante del parts_manifest.json segun el texto del producto. En gabinete el fallback comercial es gamer_vidrio_v2; 'default' queda solo como esqueleto inicial. Orden = prioridad (primer match); 'almacenamiento': SATA 2.5\" solo si no menciona NVMe/PCIe. 'variantes_manuales' no tienen regex: se eligen desde la UI.",
     "gabinete": [
+      {
+        "variante": "gamer_vidrio_v2",
+        "archivo": "parts/gabinete_gamer_vidrio_v2.glb",
+        "patron": "(?<![a-z0-9])(?:v\\s*2|version\\s*2)(?![a-z0-9])"
+      },
       {
         "variante": "gamer_vidrio",
         "archivo": "parts/gabinete_gamer_vidrio.glb",
-        "patron": "(?<![a-z0-9])(?:vidrio|templado|tempered|glass|cristal)(?![a-z0-9])"
+        "patron": "(?<![a-z0-9])(?:vidrio|templado|tempered|glass|cristal|rgb|argb|gamer|antryx)(?![a-z0-9])"
       },
       {
-        "variante": "negro",
-        "archivo": "parts/gabinete_negro.glb",
-        "patron": "(?<![a-z0-9])(?:negro|black)(?![a-z0-9])"
-      },
-      {
-        "variante": "default",
-        "archivo": "parts/gabinete.glb",
+        "variante": "gamer_vidrio_v2",
+        "archivo": "parts/gabinete_gamer_vidrio_v2.glb",
         "patron": ".*"
       }
     ],
@@ -2559,7 +2559,7 @@
       {
         "variante": "liquida",
         "archivo": "parts/cooler_liquida.glb",
-        "patron": "(?<![a-z0-9])(?:aio|liquid[ao]?|water\\s*cool\\w*|refrigeracion\\s*liquida|kraken|ml\\s*\\d{3}|h\\d{2,3}i)(?![a-z0-9])"
+        "patron": "(?<![a-z0-9])(?:aio|liquid[ao]?|master\\s*liquid|core\\s*liquid|water(?:\\s*cool(?:er|ing)?)?|refrigeracion\\s*liquida|kraken|triton|castle|ls\\s*520|le\\s*520|lt\\s*520|ml\\s*240|ml\\s*360|h\\s*\\d{2,3}i?|240\\s*mm|360\\s*mm)(?![a-z0-9])"
       },
       {
         "variante": "torre",

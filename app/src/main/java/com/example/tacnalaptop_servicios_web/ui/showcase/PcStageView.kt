@@ -357,12 +357,6 @@ class PcStageView @JvmOverloads constructor(
                 )
                 "partMounted" -> {
                     val slot = event.optString("slot")
-                    if (slot.isNotBlank()) {
-                        webView?.evaluateJavascript(
-                            "window.TacnaStage?.confirmPartMounted(${JSONObject.quote(slot)})",
-                            null
-                        )
-                    }
                     if ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
                         Log.d(
                             TAG,

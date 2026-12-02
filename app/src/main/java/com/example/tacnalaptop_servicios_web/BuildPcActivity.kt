@@ -73,6 +73,7 @@ class BuildPcActivity : AppCompatActivity() {
     private var currentTotal = 0.0
     private var bindingStep = false
     private var bindingSecondStep = false
+    private var mainBindingGeneration = 0
     private var secondBindingGeneration = 0
     private var showAllOptions = false
     private var orderRequestInFlight = false
@@ -272,13 +273,16 @@ class BuildPcActivity : AppCompatActivity() {
         }
         hintText.text = stageHintText
         bindingStep = true
+        val bindingGeneration = ++mainBindingGeneration
         val adapter = ArrayAdapter(this, R.layout.spinner_item, options)
         adapter.setDropDownViewResource(R.layout.spinner_dropdown_item)
         spinner.adapter = adapter
         val selected = selectedProducts[step.slot]
         val optionIndex = options.indexOfFirst { it.product?.id == selected?.id }
         spinner.setSelection(optionIndex.coerceAtLeast(0), false)
-        bindingStep = false
+        spinner.post {
+            if (bindingGeneration == mainBindingGeneration) bindingStep = false
+        }
         showAllOptionsButton.visibility =
             if (candidates.isNotEmpty() && compatible.isEmpty() && !showAllOptions) View.VISIBLE
             else View.GONE
@@ -367,10 +371,11 @@ class BuildPcActivity : AppCompatActivity() {
                 syncMultiStage(step.slot)
             } else {
                 quantities[step.slot] = 1
-                if (step.slot == "case") stageView.setCase("negro")
+                if (step.slot == "case") stageView.setCase(variantFor("case", option.product))
                 else stageView.setPart(step.slot, variantFor(step.slot, option.product))
             }
             stageView.highlight(step.slot)
+            stageView.focus(step.slot)
         }
         reconcileQuantities()
         stageView.setGhostSlots(requiredGhostSlots.filterNot(selectedProducts::containsKey))
@@ -394,6 +399,7 @@ class BuildPcActivity : AppCompatActivity() {
         selectedProducts[slot] = units.first()
         quantities[slot] = units.size
         syncMultiStage(slot)
+        stageView.focus(slot)
         currentTotal = calculateTotal()
         totalText.animatePrice(priorTotal, currentTotal)
         renderSelectedProduct(slot)
@@ -450,6 +456,21 @@ class BuildPcActivity : AppCompatActivity() {
         val name = PcCompatibilityBrain.normalizeText(
             "${product.modelo.orEmpty()} ${product.nombre} ${product.marca.orEmpty()}"
         )
+        if (slot == "case") {
+            return when {
+                Regex("(?<![a-z0-9])(?:v\\s*2|version\\s*2)(?![a-z0-9])")
+                    .containsMatchIn(name) -> "gamer_vidrio_v2"
+                Regex("(?<![a-z0-9])(?:vidrio|templado|tempered|glass|cristal|rgb|argb|gamer|antryx)(?![a-z0-9])")
+                    .containsMatchIn(name) -> "gamer_vidrio"
+                else -> "gamer_vidrio_v2"
+            }
+        }
+        if (slot == "cooler" &&
+            Regex("(?<![a-z0-9])(?:aio|liquid[ao]?|master\\s*liquid|core\\s*liquid|water(?:\\s*cool(?:er|ing)?)?|kraken|triton|castle|ls\\s*520|le\\s*520|lt\\s*520|ml\\s*240|ml\\s*360|h\\s*(?:100|150)|240\\s*mm|360\\s*mm)(?![a-z0-9])")
+                .containsMatchIn(name)
+        ) {
+            return "liquida"
+        }
         if (slot == "gpu") {
             return when {
                 Regex("(?<![a-z0-9])(?:dual|ventus\\s*2x|2x|mini)(?![a-z0-9])")
@@ -469,31 +490,16 @@ class BuildPcActivity : AppCompatActivity() {
         }
         val resolved = PcCompatibilityBrain.modelVariant(category, product)?.first
         if (!resolved.isNullOrBlank()) {
-        if (slot == "case" &&
-            Regex("(?<![a-z0-9])(?:v2|version\\s*2)(?![a-z0-9])")
-                .containsMatchIn(PcCompatibilityBrain.normalizeText("${product.nombre} ${product.modelo.orEmpty()}"))
-        ) {
-            return "gamer_vidrio_v2"
-        }
-        return resolved
+            return resolved
         }
         return when {
-        slot == "cooler" && Regex("(?<![a-z0-9])(?:aio|liquid[ao]?|water\\s*cool\\w*|refrigeracion\\s*liquida|kraken|ml\\s*\\d{3}|h\\d{2,3}i)(?![a-z0-9])")
-            .containsMatchIn(name) -> "liquida"
-        slot == "cooler" && Regex("(?<![a-z0-9])(?:torre|tower|heat\\s*pipes?|heatpipes?|hyper\\s*212|ak\\s*\\d{3}|assassin|dark\\s*rock|nh-[a-z]\\d{1,2}|peerless|phantom\\s*spirit|fera)")
-            .containsMatchIn(name) -> "torre"
-        slot == "case" && Regex("(?<![a-z0-9])(?:vidrio|templado|tempered|glass|cristal)(?![a-z0-9])")
-            .containsMatchIn(name) && Regex("(?<![a-z0-9])(?:v2|version\\s*2)(?![a-z0-9])")
-            .containsMatchIn(name) -> "gamer_vidrio_v2"
-        slot == "case" && Regex("(?<![a-z0-9])(?:vidrio|templado|tempered|glass|cristal)(?![a-z0-9])")
-            .containsMatchIn(name) -> "gamer_vidrio"
-        slot == "case" && Regex("(?<![a-z0-9])(?:negro|black)(?![a-z0-9])")
-            .containsMatchIn(name) -> "negro"
-        slot == "ssd" && Regex("^(?!.*(?:nvme|pcie|pci e)).*(?<![a-z0-9])(?:sata|2\\.5)(?![a-z0-9])")
-            .containsMatchIn(name) -> "sata"
-        slot == "ssd" -> "nvme"
-        slot == "cooler" -> "stock"
-        else -> "default"
+            slot == "cooler" && Regex("(?<![a-z0-9])(?:torre|tower|heat\\s*pipes?|heatpipes?|hyper\\s*212|ak\\s*\\d{3}|assassin|dark\\s*rock|nh-[a-z]\\d{1,2}|peerless|phantom\\s*spirit|fera)")
+                .containsMatchIn(name) -> "torre"
+            slot == "ssd" && Regex("^(?!.*(?:nvme|pcie|pci e)).*(?<![a-z0-9])(?:sata|2\\.5)(?![a-z0-9])")
+                .containsMatchIn(name) -> "sata"
+            slot == "ssd" -> "nvme"
+            slot == "cooler" -> "stock"
+            else -> "default"
         }
     }
 

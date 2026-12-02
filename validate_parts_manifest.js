@@ -5,6 +5,15 @@ const projectRoot = __dirname;
 const assetsRoot = path.join(projectRoot, 'app', 'src', 'main', 'assets', '3d');
 const manifestPath = path.join(assetsRoot, 'parts_manifest.json');
 const anchorsPath = path.join(assetsRoot, 'parts', 'anchors.json');
+const compatibilityRulesPath = path.join(
+  projectRoot,
+  'app',
+  'src',
+  'main',
+  'assets',
+  'data',
+  'pc_compatibility_rules.json'
+);
 const errors = [];
 const warnings = [];
 const parsedFiles = new Map();
@@ -415,7 +424,7 @@ function printMountAnchors(manifest, caseReference) {
 }
 
 function validateProfileBounds(manifest) {
-  const checkedSlots = new Set(['cooler', 'gpu', 'ram', 'ssd', 'ssd_sata']);
+  const checkedSlots = new Set(['cooler', 'gpu', 'ram', 'ssd', 'ssd_sata', 'cables']);
   const cases = Object.entries(manifest.case?.variants || {});
   for (const [caseVariant, caseFile] of cases) {
     const caseGltf = parseGlb(resolveAsset(caseFile));
@@ -456,15 +465,48 @@ function validateProfileBounds(manifest) {
               `fuera del gabinete con margen ${margin.toFixed(3)} m.`
             );
           }
+          if ((slot === 'cooler' && variant === 'liquida') || slot === 'cables') {
+            const roofClearance = caseGltf.bounds.max[1] - max[1];
+            const rearClearance = min[2] - caseGltf.bounds.min[2];
+            console.log(
+              `  ${slot}/${variant} en ${caseVariant}: ` +
+              `bbox min=(${formatVector(min)}) max=(${formatVector(max)}) m; ` +
+              `holgura techo=${roofClearance.toFixed(3)} m, ` +
+              `pared trasera -Z=${rearClearance.toFixed(3)} m`
+            );
+          }
         }
       }
     }
   }
 }
 
+function validateModelVariantRules(rules) {
+  const checks = [
+    ['cooler', 'Cooler Master MasterLiquid 240L', 'liquida'],
+    ['cooler', 'DeepCool LS520', 'liquida'],
+    ['gpu', 'ASUS Dual RTX 4070', '2fan'],
+    ['gpu', 'RX 7600 Gaming OC', '3fan'],
+    ['gabinete', 'Antryx FX 650', 'gamer_vidrio']
+  ];
+  for (const [category, product, expected] of checks) {
+    const match = (rules.modelos_3d?.[category] || []).find((rule) =>
+      new RegExp(rule.patron, 'i').test(product)
+    );
+    if (match?.variante !== expected) {
+      fail(
+        `Regla 3D ${category}: "${product}" resolvió a ` +
+        `${match?.variante || 'ninguna'}; se esperaba ${expected}.`
+      );
+    }
+  }
+  console.log(`Reglas de variantes verificadas: ${checks.length}.`);
+}
+
 function main() {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   anchorConfig = JSON.parse(fs.readFileSync(anchorsPath, 'utf8'));
+  const compatibilityRules = JSON.parse(fs.readFileSync(compatibilityRulesPath, 'utf8'));
   const references = collectReferences(manifest);
   const requiredAnchors = new Set();
   const virtualAnchorNames = new Set(
@@ -549,6 +591,7 @@ function main() {
   }
 
   validateProfileBounds(manifest);
+  validateModelVariantRules(compatibilityRules);
 
   for (const warning of warnings) console.warn(`WARN: ${warning}`);
   if (errors.length) {

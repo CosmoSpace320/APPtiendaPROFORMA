@@ -35,80 +35,84 @@
     -0.0985
   ],
   "slot_ssd_sata": [
-    0.12,
+    0.10,
     0.255,
     -0.112
   ],
   "slot_ssd_sata_2": [
-    0.12,
+    0.10,
     0.17,
     -0.112
   ],
   "caseProfiles": {
     "default": {
+      "slot_cables_origin": [0.0, 0.0, 0.0],
       "slot_ssd_2": [
         -0.04,
         0.139,
         -0.0985
       ],
       "slot_ssd_sata": [
-        0.12,
+        0.10,
         0.255,
         -0.112
       ],
       "slot_ssd_sata_2": [
-        0.12,
+        0.10,
         0.17,
         -0.112
       ]
     },
     "negro": {
+      "slot_cables_origin": [0.0, 0.0, 0.0],
       "slot_ssd_2": [
         -0.04,
         0.139,
         -0.0985
       ],
       "slot_ssd_sata": [
-        0.12,
+        0.10,
         0.255,
         -0.112
       ],
       "slot_ssd_sata_2": [
-        0.12,
+        0.10,
         0.17,
         -0.112
       ]
     },
     "gamer_vidrio": {
+      "slot_cables_origin": [0.0, 0.0, 0.0],
       "slot_ssd_2": [
         -0.02,
         0.137,
         -0.0945
       ],
       "slot_ssd_sata": [
-        0.105,
+        0.10,
         0.255,
         -0.108
       ],
       "slot_ssd_sata_2": [
-        0.105,
+        0.10,
         0.17,
         -0.108
       ]
     },
     "gamer_vidrio_v2": {
+      "slot_cables_origin": [0.0, 0.0, 0.0],
       "slot_ssd_2": [
         -0.04,
         0.139,
         -0.0985
       ],
       "slot_ssd_sata": [
-        0.12,
+        0.10,
         0.255,
         -0.112
       ],
       "slot_ssd_sata_2": [
-        0.12,
+        0.10,
         0.17,
         -0.112
       ]
