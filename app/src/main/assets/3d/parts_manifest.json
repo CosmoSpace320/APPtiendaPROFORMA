@@ -59,40 +59,41 @@
         "default": {
           "file": "parts/gpu.glb",
           "rotation": [0, 0, -1.57079632679],
-          "offset": [-0.095, -0.08, 0.004],
+          "offset": [-0.095, -0.08, 0.002],
           "caseProfiles": {
-            "default": { "offset": [-0.095, -0.08, 0.004] },
-            "negro": { "offset": [-0.095, -0.08, 0.004] },
-            "gamer_vidrio": { "offset": [-0.03, -0.04, 0.027], "scale": [1, 0.75, 1] },
-            "gamer_vidrio_v2": { "offset": [-0.095, -0.08, 0.004] }
+            "default": { "offset": [-0.095, -0.08, 0.002] },
+            "negro": { "offset": [-0.095, -0.08, 0.002] },
+            "gamer_vidrio": { "offset": [-0.03, -0.04, 0.039], "scale": [1, 0.75, 1] },
+            "gamer_vidrio_v2": { "offset": [-0.095, -0.08, 0.002] }
           }
         },
         "3fan": {
           "file": "parts/gpu.glb",
           "rotation": [0, 0, -1.57079632679],
-          "offset": [-0.095, -0.08, 0.004],
+          "offset": [-0.095, -0.08, 0.002],
           "caseProfiles": {
-            "default": { "offset": [-0.095, -0.08, 0.004] },
-            "negro": { "offset": [-0.095, -0.08, 0.004] },
-            "gamer_vidrio": { "offset": [-0.03, -0.04, 0.027], "scale": [1, 0.75, 1] },
-            "gamer_vidrio_v2": { "offset": [-0.095, -0.08, 0.004] }
+            "default": { "offset": [-0.095, -0.08, 0.002] },
+            "negro": { "offset": [-0.095, -0.08, 0.002] },
+            "gamer_vidrio": { "offset": [-0.03, -0.04, 0.039], "scale": [1, 0.75, 1] },
+            "gamer_vidrio_v2": { "offset": [-0.095, -0.08, 0.002] }
           }
         },
         "2fan": {
           "file": "parts/gpu_compacta.glb",
           "rotation": [0, 0, -1.57079632679],
-          "offset": [-0.06, -0.08, 0.004],
+          "offset": [-0.06, -0.08, 0.002],
           "caseProfiles": {
-            "default": { "offset": [-0.06, -0.08, 0.004] },
-            "negro": { "offset": [-0.06, -0.08, 0.004] },
-            "gamer_vidrio": { "offset": [-0.03, -0.04, 0.027] },
-            "gamer_vidrio_v2": { "offset": [-0.06, -0.08, 0.004] }
+            "default": { "offset": [-0.06, -0.08, 0.002] },
+            "negro": { "offset": [-0.06, -0.08, 0.002] },
+            "gamer_vidrio": { "offset": [-0.03, -0.04, 0.039] },
+            "gamer_vidrio_v2": { "offset": [-0.06, -0.08, 0.002] }
           }
         }
       }
     },
     "ssd": {
       "anchor": "slot_ssd",
+      "anchors": ["slot_ssd", "slot_ssd_2"],
       "variants": {
         "default": "parts/ssd.glb",
         "nvme": "parts/ssd.glb"
@@ -100,6 +101,7 @@
     },
     "ssd_sata": {
       "anchor": "slot_ssd_sata",
+      "anchors": ["slot_ssd_sata", "slot_ssd_sata_2"],
       "variants": {
         "default": {
           "file": "parts/ssd_sata.glb",

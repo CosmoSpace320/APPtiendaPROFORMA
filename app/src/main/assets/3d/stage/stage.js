@@ -14,7 +14,7 @@ const loader = new GLTFLoader();
 const gltfCache = new Map();
 const clock = new THREE.Clock();
 const activeAnimations = new Set();
-const slotRevisions = new Map();
+const slotLoadSeq = Object.create(null);
 const ghostRevisions = new Map();
 const ghostSlots = new Set();
 const pendingPartSlots = new Set();
@@ -490,9 +490,11 @@ async function setCase(variant = null) {
     if (revision !== caseRevision) return;
     const nextRoot = SkeletonUtils.clone(template);
     nextRoot.name = 'gabinete';
+    nextRoot.userData.caseVariant = selectedVariant;
     const priorRoot = caseRoot;
     const installedParts = priorRoot.children.filter(
-      (child) => child.userData.slot && !child.name.startsWith('ghost_')
+      (child) => child.userData.slot && child.userData.slot !== 'case' &&
+        !child.name.startsWith('ghost_')
     );
     installedParts.forEach((part) => priorRoot.remove(part));
     nextRoot.rotation.copy(priorRoot.rotation);
@@ -501,7 +503,7 @@ async function setCase(variant = null) {
         node.castShadow = true;
         node.receiveShadow = true;
       }
-      if (node.name === 'glass_panel') {
+      if (node.name === 'glass_panel' && node.isMesh && node.material) {
         node.visible = true;
         const materials = Array.isArray(node.material) ? node.material : [node.material];
         materials.forEach((material) => {
@@ -518,7 +520,6 @@ async function setCase(variant = null) {
     stopModelMixer();
     stageRoot.remove(priorRoot);
     caseRoot = nextRoot;
-    caseRoot.userData.caseVariant = selectedVariant;
     stageRoot.add(caseRoot);
     forceRenderFrames();
     installedParts.forEach((part) => {
@@ -529,8 +530,6 @@ async function setCase(variant = null) {
         (ramIndex ? Number(ramIndex[1]) - 1 : 0);
       const position = slotPositionInRoot(nextRoot, mountSlot, anchorIndex);
       if (position) {
-        if (mountSlot === 'ssd' && anchorIndex > 0) position.x += 0.075;
-        if (mountSlot === 'ssd_sata' && anchorIndex > 0) position.y -= 0.055;
         part.userData.anchorIndex = anchorIndex;
         placePart(part, mountSlot, part.userData.variant || 'default', position);
       } else {
@@ -607,10 +606,10 @@ function emitPartMounted(part, slot, path) {
   });
 }
 
-function mountPart(part, slot, path, revision = slotRevisions.get(slot)) {
+function mountPart(part, slot, path, revision = slotLoadSeq[slot]) {
   caseRoot.add(part);
   forceRenderFrames(() => {
-    if (part.parent !== caseRoot || revision !== slotRevisions.get(slot)) return;
+    if (part.parent !== caseRoot || revision !== slotLoadSeq[slot]) return;
     emitPartMounted(part, slot, path);
     confirmPartMounted(slot);
   });
@@ -640,8 +639,8 @@ function removeInstalledParts(slot) {
 }
 
 function clearSlot(slot, keepGhost = false, keepInstalled = false) {
-  const revision = (slotRevisions.get(slot) || 0) + 1;
-  slotRevisions.set(slot, revision);
+  const revision = (slotLoadSeq[slot] || 0) + 1;
+  slotLoadSeq[slot] = revision;
   if (!keepGhost) {
     ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
     removeGhost(slot);
@@ -665,10 +664,10 @@ async function loadSlotTemplate(slot, variant, revision) {
 
   try {
     const template = await loadAsset(requested.path);
-    if (slotRevisions.get(slot) !== revision) return null;
+    if (slotLoadSeq[slot] !== revision) return null;
     return { template, variant: requested.variant, path: requested.path };
   } catch (error) {
-    if (slotRevisions.get(slot) !== revision) return null;
+    if (slotLoadSeq[slot] !== revision) return null;
     const fallback = resolveVariant(slot, 'default');
     if (!fallback || fallback.path === requested.path) {
       emitPartError(slot, requested.path, error);
@@ -678,10 +677,10 @@ async function loadSlotTemplate(slot, variant, revision) {
     emit('partFallback', { slot, variant: String(variant), path: fallback.path });
     try {
       const template = await loadAsset(fallback.path);
-      if (slotRevisions.get(slot) !== revision) return null;
+      if (slotLoadSeq[slot] !== revision) return null;
       return { template, variant: fallback.variant, path: fallback.path };
     } catch (fallbackError) {
-      if (slotRevisions.get(slot) === revision) {
+      if (slotLoadSeq[slot] === revision) {
         emitPartError(slot, fallback.path, fallbackError);
       }
       return null;
@@ -707,7 +706,7 @@ async function setPart(slot, variant) {
   }
 
   const wasSelected = selectedSlot === slot;
-  const revision = clearSlot(slot, variant != null, variant != null);
+  const revision = clearSlot(slot, variant != null);
   if (variant == null) {
     pendingPartSlots.delete(slot);
     if (requiredGhostSlots.has(slot)) {
@@ -719,7 +718,7 @@ async function setPart(slot, variant) {
   pendingPartSlots.add(slot);
   ghostSlots.delete(slot);
   const loaded = await loadSlotTemplate(slot, variant, revision);
-  if (revision !== slotRevisions.get(slot)) return;
+  if (revision !== slotLoadSeq[slot]) return;
   if (!loaded) {
     pendingPartSlots.delete(slot);
     if (!caseRoot.getObjectByName(`part_${slot}`)) addRequiredGhost(slot);
@@ -761,28 +760,21 @@ async function setRamVariants(variants) {
   const loaded = await Promise.all(
     selected.map((variant) => loadSlotTemplate('ram', variant, revision))
   );
-  if (revision !== slotRevisions.get('ram')) return;
+  if (revision !== slotLoadSeq.ram) return;
   let mountedCount = 0;
   loaded.forEach((entry, index) => {
-    if (!entry || revision !== slotRevisions.get('ram')) return;
-    const position = slotPosition('ram', index);
+    if (!entry || revision !== slotLoadSeq.ram) return;
+    const anchorIndex = index === 0 ? 0 : 2;
+    const position = slotPosition('ram', anchorIndex);
     if (!position) {
-      emitPartError('ram', entry.path, `No se encontró el ancla slot_ram_${index + 1}.`);
+      emitPartError('ram', entry.path, `No se encontró el ancla slot_ram_${anchorIndex + 1}.`);
       return;
-    }
-    if (index > 0) {
-      const firstPosition = slotPosition('ram', 0);
-      if (firstPosition) {
-        const distance = position.x - firstPosition.x;
-        const spacing = Math.min(Math.abs(distance), 0.01);
-        position.x = firstPosition.x + Math.sign(distance) * spacing;
-      }
     }
     const module = SkeletonUtils.clone(entry.template);
     module.name = `part_ram_${index + 1}`;
     module.userData.slot = 'ram';
     module.userData.variant = entry.variant;
-    module.userData.anchorIndex = index;
+    module.userData.anchorIndex = anchorIndex;
     module.userData.path = entry.path;
     placePart(module, 'ram', entry.variant, position);
     if (entry.variant === 'rgb') configureRgbRam(module);
@@ -802,7 +794,7 @@ async function setStorageVariants(variants) {
     .map((variant) => String(variant))
     .slice(0, 2);
   const revision = clearSlot('ssd', selected.length > 0);
-  slotRevisions.set('ssd_sata', revision);
+  slotLoadSeq.ssd_sata = revision;
   if (selected.length === 0) {
     pendingPartSlots.delete('ssd');
     addRequiredGhost('ssd');
@@ -825,21 +817,17 @@ async function setStorageVariants(variants) {
       return entry ? { ...entry, mountSlot } : null;
     })
   );
-  if (revision !== slotRevisions.get('ssd')) return;
+  if (revision !== slotLoadSeq.ssd) return;
   const mountIndices = new Map();
   let mountedCount = 0;
   loaded.forEach((entry, index) => {
-    if (!entry || revision !== slotRevisions.get('ssd')) return;
+    if (!entry || revision !== slotLoadSeq.ssd) return;
     const anchorIndex = mountIndices.get(entry.mountSlot) || 0;
     mountIndices.set(entry.mountSlot, anchorIndex + 1);
     const position = slotPosition(entry.mountSlot, anchorIndex);
     if (!position) {
       emitPartError('ssd', entry.path, 'No se encontró el ancla para ssd.');
       return;
-    }
-    if (anchorIndex > 0) {
-      if (entry.mountSlot === 'ssd_sata') position.y -= 0.055;
-      else position.x += 0.075;
     }
     const drive = SkeletonUtils.clone(entry.template);
     drive.name = entry.mountSlot === 'ssd_sata'
@@ -966,10 +954,10 @@ function clearAssembly() {
   if (!caseRoot) return;
   const slots = new Set([
     ...Object.keys(manifest?.slots || {}),
-    ...slotRevisions.keys()
+    ...Object.keys(slotLoadSeq)
   ]);
   slots.forEach((slot) => {
-    slotRevisions.set(slot, (slotRevisions.get(slot) || 0) + 1);
+    slotLoadSeq[slot] = (slotLoadSeq[slot] || 0) + 1;
   });
   for (const slot of ghostSlots) {
     ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);

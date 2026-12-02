@@ -447,6 +447,18 @@ class BuildPcActivity : AppCompatActivity() {
             ) "rgb" else "default"
         }
         if (slot == "ssd" && PcCompatibilityBrain.profile(product).isHdd) return "hdd"
+        val name = PcCompatibilityBrain.normalizeText(
+            "${product.modelo.orEmpty()} ${product.nombre} ${product.marca.orEmpty()}"
+        )
+        if (slot == "gpu") {
+            return when {
+                Regex("(?<![a-z0-9])(?:dual|ventus\\s*2x|2x|mini)(?![a-z0-9])")
+                    .containsMatchIn(name) -> "2fan"
+                Regex("(?<![a-z0-9])(?:rx\\s*7600|gaming\\s*oc|3x|triple)(?![a-z0-9])")
+                    .containsMatchIn(name) -> "3fan"
+                else -> PcCompatibilityBrain.modelVariant("gpu", product)?.first ?: "3fan"
+            }
+        }
 
         val category = when (slot) {
         "ssd" -> "almacenamiento"
@@ -465,9 +477,6 @@ class BuildPcActivity : AppCompatActivity() {
         }
         return resolved
         }
-        val name = PcCompatibilityBrain.normalizeText(
-        "${product.modelo.orEmpty()} ${product.nombre} ${product.marca.orEmpty()}"
-        )
         return when {
         slot == "cooler" && Regex("(?<![a-z0-9])(?:aio|liquid[ao]?|water\\s*cool\\w*|refrigeracion\\s*liquida|kraken|ml\\s*\\d{3}|h\\d{2,3}i)(?![a-z0-9])")
             .containsMatchIn(name) -> "liquida"
@@ -480,11 +489,6 @@ class BuildPcActivity : AppCompatActivity() {
             .containsMatchIn(name) -> "gamer_vidrio"
         slot == "case" && Regex("(?<![a-z0-9])(?:negro|black)(?![a-z0-9])")
             .containsMatchIn(name) -> "negro"
-        slot == "gpu" && Regex("(?<![a-z0-9])(?:rx\\s*7600|gaming\\s*oc|3x|triple|tuf|rog\\s*strix|aorus)(?![a-z0-9])")
-            .containsMatchIn(name) -> "3fan"
-        slot == "gpu" && Regex("(?<![a-z0-9])(?:dual|ventus\\s*2x|2x|mini|aero)(?![a-z0-9])")
-            .containsMatchIn(name) -> "2fan"
-        slot == "gpu" -> "3fan"
         slot == "ssd" && Regex("^(?!.*(?:nvme|pcie|pci e)).*(?<![a-z0-9])(?:sata|2\\.5)(?![a-z0-9])")
             .containsMatchIn(name) -> "sata"
         slot == "ssd" -> "nvme"
