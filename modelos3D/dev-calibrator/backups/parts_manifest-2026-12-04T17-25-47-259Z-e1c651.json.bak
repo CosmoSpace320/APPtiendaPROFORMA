@@ -1,0 +1,1700 @@
+{
+  "unidades": "metros, Y arriba, frente a +Z",
+  "case": {
+    "file": "parts/gabinete.glb",
+    "anchors_en_el_glb": true,
+    "variants": {
+      "default": "parts/gabinete.glb",
+      "negro": "parts/gabinete_negro.glb",
+      "gamer_vidrio": "parts/gabinete_gamer_vidrio.glb",
+      "gamer_vidrio_v2": "parts/gabinete_gamer_vidrio_v2.glb"
+    },
+    "notas_gamer_vidrio": "vista/vidrio +Z, frente con malla +X, escape -X; anclas slot_* identicas a gabinete_negro.glb; clip ciclo_4s (4 s, bucle): rotar/animar front_fan_1..3 y rear_fan (rotor = giro en Y local, hijo <nombre>_aspas); nodo glass_panel (BLEND 0.22) y shroud_window ocultables; materiales LED: fan_led_front_1..3, fan_led_rear_fan, led_violeta, led_azul",
+    "notas_gamer_vidrio_v2": "variante rescatada (gabinete_gamer_vidrio_v2.glb); 19 nodos, 3480 triangulos, clip ciclo_4s; ventiladores front_fan_1..3 y rear_fan con soporte '<nombre>_marco'; anclas slot_* identicas. Si no existe en la app, comprueba que el nodo 'glass_panel' no este presente (esta variante usa otra estructura)."
+  },
+  "slots": {
+    "placa": {
+      "anchor": "slot_mobo",
+      "variants": {
+        "default": {
+          "file": "parts/placa.glb",
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "offset": [
+            0,
+            0.03300000000000003,
+            0
+          ],
+          "caseProfiles": {
+            "default": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                0,
+                0,
+                0
+              ]
+            },
+            "negro": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                0,
+                0,
+                0
+              ]
+            },
+            "gamer_vidrio": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                0,
+                0.03300000000000003,
+                0
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                0,
+                0,
+                0
+              ]
+            }
+          }
+        }
+      }
+    },
+    "psu": {
+      "anchor": "slot_psu",
+      "variants": {
+        "default": {
+          "file": "parts/psu.glb",
+          "offset": [
+            -0.008000000670552253,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.8485558221723051,
+            0.7588953577551235,
+            0.8292163578094361
+          ],
+          "caseProfiles": {
+            "gamer_vidrio": {
+              "offset": [
+                -0.008000000670552253,
+                0,
+                0
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                0.8485558221723051,
+                0.7588953577551235,
+                0.8292163578094361
+              ]
+            }
+          }
+        }
+      }
+    },
+    "cables": {
+      "anchor": "slot_cables_origin",
+      "variants": {
+        "default": "parts/cables_pc.glb"
+      },
+      "nota": "El recurso se conserva, pero no se monta en escena para evitar trazos estáticos sobre GPU y cooler."
+    },
+    "cpu": {
+      "anchor": "slot_cpu",
+      "variants": {
+        "default": {
+          "file": "parts/cpu.glb",
+          "offset": [
+            0.010000000000000002,
+            0.013000007152557391,
+            0.005000000834465029
+          ],
+          "caseProfiles": {
+            "default": {
+              "offset": [
+                0,
+                0,
+                -0.002
+              ]
+            },
+            "negro": {
+              "offset": [
+                0,
+                0,
+                -0.002
+              ]
+            },
+            "gamer_vidrio": {
+              "offset": [
+                0.010000000000000002,
+                0.013000007152557391,
+                0.005000000834465029
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "offset": [
+                0,
+                0,
+                -0.002
+              ]
+            }
+          },
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    "cooler": {
+      "anchor": "slot_cooler",
+      "variants": {
+        "default": {
+          "file": "parts/cooler_stock.glb",
+          "offset": [
+            0.010000000000000002,
+            0.010000007152557389,
+            0.026000003576278685
+          ],
+          "caseProfiles": {
+            "default": {
+              "offset": [
+                0,
+                0,
+                0.0164
+              ]
+            },
+            "negro": {
+              "offset": [
+                0,
+                0,
+                0.0164
+              ]
+            },
+            "gamer_vidrio": {
+              "offset": [
+                0.010000000000000002,
+                0.010000007152557389,
+                0.026000003576278685
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "offset": [
+                0,
+                0,
+                0.0164
+              ]
+            }
+          },
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "stock": {
+          "file": "parts/cooler_stock.glb",
+          "offset": [
+            0,
+            0,
+            0.0164
+          ],
+          "caseProfiles": {
+            "default": {
+              "offset": [
+                0,
+                0,
+                0.0164
+              ]
+            },
+            "negro": {
+              "offset": [
+                0,
+                0,
+                0.0164
+              ]
+            },
+            "gamer_vidrio": {
+              "offset": [
+                0.01,
+                -0.02,
+                0.01724
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "offset": [
+                0,
+                0,
+                0.0164
+              ]
+            }
+          }
+        },
+        "torre": {
+          "file": "parts/cooler_torre.glb",
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "offset": [
+            0,
+            0,
+            -0.0036
+          ],
+          "caseProfiles": {
+            "default": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0036
+              ]
+            },
+            "negro": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0036
+              ]
+            },
+            "gamer_vidrio": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                0.01,
+                -0.02,
+                -0.00276
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0036
+              ]
+            }
+          }
+        },
+        "tower": {
+          "file": "parts/cooler_torre.glb",
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "offset": [
+            0,
+            0,
+            -0.0036
+          ],
+          "caseProfiles": {
+            "default": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0036
+              ]
+            },
+            "negro": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0036
+              ]
+            },
+            "gamer_vidrio": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                0.01,
+                -0.02,
+                -0.00276
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0036
+              ]
+            }
+          }
+        },
+        "liquida": {
+          "file": "parts/cooler_liquida.glb",
+          "scale": [
+            0.6823063513978119,
+            0.979616369462475,
+            0.6
+          ],
+          "offset": [
+            0.010000000000000002,
+            0.013000007152557391,
+            0.0030000035762786786
+          ],
+          "caseProfiles": {
+            "default": {
+              "scale": [
+                1,
+                0.96,
+                0.9
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            },
+            "negro": {
+              "scale": [
+                1,
+                0.96,
+                0.9
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            },
+            "gamer_vidrio": {
+              "scale": [
+                0.6823063513978119,
+                0.979616369462475,
+                0.6
+              ],
+              "offset": [
+                0.010000000000000002,
+                0.013000007152557391,
+                0.0030000035762786786
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "scale": [
+                1,
+                0.96,
+                0.9
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            }
+          },
+          "rotation": [
+            0,
+            0,
+            0
+          ]
+        },
+        "liquid": {
+          "file": "parts/cooler_liquida.glb",
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "offset": [
+            0,
+            0,
+            -0.0044
+          ],
+          "caseProfiles": {
+            "default": {
+              "scale": [
+                1,
+                0.96,
+                0.9
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            },
+            "negro": {
+              "scale": [
+                1,
+                0.96,
+                0.9
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            },
+            "gamer_vidrio": {
+              "scale": [
+                0.92,
+                0.86,
+                0.6
+              ],
+              "offset": [
+                0.01,
+                -0.02,
+                -0.00296
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "scale": [
+                1,
+                0.96,
+                0.9
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            }
+          }
+        },
+        "aio": {
+          "file": "parts/cooler_liquida.glb",
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "offset": [
+            0,
+            0,
+            -0.0044
+          ],
+          "caseProfiles": {
+            "default": {
+              "scale": [
+                1,
+                0.96,
+                0.9
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            },
+            "negro": {
+              "scale": [
+                1,
+                0.96,
+                0.9
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            },
+            "gamer_vidrio": {
+              "scale": [
+                0.92,
+                0.86,
+                0.6
+              ],
+              "offset": [
+                0.01,
+                -0.02,
+                -0.00296
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "scale": [
+                1,
+                0.96,
+                0.9
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            }
+          }
+        },
+        "liquida_360": {
+          "file": "parts/cooler_liquida_360.glb",
+          "scale": [
+            0.95,
+            0.85,
+            0.85
+          ],
+          "offset": [
+            0,
+            0,
+            -0.0044
+          ],
+          "caseProfiles": {
+            "default": {
+              "scale": [
+                0.95,
+                0.85,
+                0.85
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            },
+            "negro": {
+              "scale": [
+                0.95,
+                0.85,
+                0.85
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            },
+            "gamer_vidrio": {
+              "scale": [
+                0.65,
+                0.85,
+                0.6
+              ],
+              "offset": [
+                0.01,
+                -0.02,
+                -0.00296
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "scale": [
+                0.95,
+                0.85,
+                0.85
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            }
+          }
+        },
+        "aio_360": {
+          "file": "parts/cooler_liquida_360.glb",
+          "scale": [
+            0.95,
+            0.85,
+            0.85
+          ],
+          "offset": [
+            0,
+            0,
+            -0.0044
+          ],
+          "caseProfiles": {
+            "default": {
+              "scale": [
+                0.95,
+                0.85,
+                0.85
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            },
+            "negro": {
+              "scale": [
+                0.95,
+                0.85,
+                0.85
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            },
+            "gamer_vidrio": {
+              "scale": [
+                0.65,
+                0.85,
+                0.6
+              ],
+              "offset": [
+                0.01,
+                -0.02,
+                -0.00296
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "scale": [
+                0.95,
+                0.85,
+                0.85
+              ],
+              "offset": [
+                0,
+                0,
+                -0.0044
+              ]
+            }
+          }
+        }
+      },
+      "notas_liquida": "El AIO 240 y 360 tienen perfiles independientes; los AIO 360 usan offset y escala comunes a los cuatro gabinetes."
+    },
+    "gpu": {
+      "anchor": "slot_gpu",
+      "variants": {
+        "default": {
+          "file": "parts/gpu.glb",
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.7661080964524555,
+            0.7470394365214266,
+            1
+          ],
+          "offset": [
+            -0.04,
+            -0.024999998807907098,
+            0.054
+          ],
+          "caseProfiles": {
+            "default": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                0.96,
+                1,
+                1
+              ],
+              "offset": [
+                -0.18,
+                -0.065,
+                0.021
+              ]
+            },
+            "negro": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                0.96,
+                1,
+                1
+              ],
+              "offset": [
+                -0.18,
+                -0.065,
+                0.021
+              ]
+            },
+            "gamer_vidrio": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                0.7661080964524555,
+                0.7470394365214266,
+                1
+              ],
+              "offset": [
+                -0.04,
+                -0.024999998807907098,
+                0.054
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                0.96,
+                1,
+                1
+              ],
+              "offset": [
+                -0.18,
+                -0.065,
+                0.021
+              ]
+            }
+          }
+        },
+        "3fan": {
+          "file": "parts/gpu.glb",
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.96,
+            1,
+            1
+          ],
+          "offset": [
+            -0.18,
+            -0.065,
+            0.021
+          ],
+          "caseProfiles": {
+            "default": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                0.96,
+                1,
+                1
+              ],
+              "offset": [
+                -0.18,
+                -0.065,
+                0.021
+              ]
+            },
+            "negro": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                0.96,
+                1,
+                1
+              ],
+              "offset": [
+                -0.18,
+                -0.065,
+                0.021
+              ]
+            },
+            "gamer_vidrio": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                0.73,
+                1,
+                1
+              ],
+              "offset": [
+                -0.04,
+                -0.035,
+                0.054
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                0.96,
+                1,
+                1
+              ],
+              "offset": [
+                -0.18,
+                -0.065,
+                0.021
+              ]
+            }
+          }
+        },
+        "2fan": {
+          "file": "parts/gpu_compacta.glb",
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "offset": [
+            -0.18,
+            -0.065,
+            0.018
+          ],
+          "caseProfiles": {
+            "default": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                -0.18,
+                -0.065,
+                0.018
+              ]
+            },
+            "negro": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                -0.18,
+                -0.065,
+                0.018
+              ]
+            },
+            "gamer_vidrio": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                -0.04,
+                -0.035,
+                0.051
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ],
+              "offset": [
+                -0.18,
+                -0.065,
+                0.018
+              ]
+            }
+          }
+        }
+      }
+    },
+    "ssd": {
+      "anchor": "slot_ssd",
+      "anchors": [
+        "slot_ssd",
+        "slot_ssd_2"
+      ],
+      "variants": {
+        "default": {
+          "file": "parts/ssd.glb",
+          "offset": [
+            0.020000000000000004,
+            0.013000005364418032,
+            0.0050000000000000044
+          ],
+          "caseProfiles": {
+            "default": {
+              "offset": [
+                0,
+                0,
+                -0.0005
+              ]
+            },
+            "negro": {
+              "offset": [
+                0,
+                0,
+                -0.0005
+              ]
+            },
+            "gamer_vidrio": {
+              "offset": [
+                0.020000000000000004,
+                0.013000005364418032,
+                0.0050000000000000044
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "offset": [
+                0,
+                0,
+                -0.0005
+              ]
+            }
+          },
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "nvme": {
+          "file": "parts/ssd.glb",
+          "offset": [
+            -0.013999999701976781,
+            0.04300000536441806,
+            0.0050000000000000044
+          ],
+          "caseProfiles": {
+            "default": {
+              "offset": [
+                0,
+                0,
+                -0.0005
+              ]
+            },
+            "negro": {
+              "offset": [
+                0,
+                0,
+                -0.0005
+              ]
+            },
+            "gamer_vidrio": {
+              "offset": [
+                -0.013999999701976781,
+                0.04300000536441806,
+                0.0050000000000000044
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "offset": [
+                0,
+                0,
+                -0.0005
+              ]
+            }
+          },
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "sata": {
+          "file": "parts/ssd_sata.glb",
+          "rotation": [
+            1.57079632679,
+            0,
+            0
+          ],
+          "offset": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.72,
+            0.72,
+            0.72
+          ],
+          "caseProfiles": {
+            "default": {
+              "offset": [
+                0,
+                0,
+                0
+              ]
+            },
+            "negro": {
+              "offset": [
+                0,
+                0,
+                0
+              ]
+            },
+            "gamer_vidrio": {
+              "offset": [
+                0,
+                0,
+                0
+              ],
+              "rotation": [
+                1.57079632679,
+                0,
+                0
+              ],
+              "scale": [
+                0.49,
+                0.49,
+                0.49
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "offset": [
+                0,
+                0,
+                0
+              ]
+            }
+          }
+        },
+        "ssd_sata": {
+          "file": "parts/ssd_sata.glb",
+          "rotation": [
+            1.57079632679,
+            0,
+            0
+          ],
+          "offset": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.72,
+            0.72,
+            0.72
+          ],
+          "caseProfiles": {
+            "default": {
+              "offset": [
+                0,
+                0,
+                0
+              ]
+            },
+            "negro": {
+              "offset": [
+                0,
+                0,
+                0
+              ]
+            },
+            "gamer_vidrio": {
+              "offset": [
+                0,
+                0,
+                0
+              ],
+              "rotation": [
+                1.57079632679,
+                0,
+                0
+              ],
+              "scale": [
+                0.49,
+                0.49,
+                0.49
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "offset": [
+                0,
+                0,
+                0
+              ]
+            }
+          }
+        }
+      }
+    },
+    "ssd_sata": {
+      "anchor": "slot_ssd_sata",
+      "anchors": [
+        "slot_ssd_sata",
+        "slot_ssd_sata_2"
+      ],
+      "variants": {
+        "default": {
+          "file": "parts/ssd_sata.glb",
+          "rotation": [
+            1.57079632679,
+            0,
+            0
+          ],
+          "scale": [
+            0.72,
+            0.72,
+            0.72
+          ],
+          "caseProfiles": {
+            "default": {
+              "scale": [
+                0.72,
+                0.72,
+                0.72
+              ]
+            },
+            "negro": {
+              "scale": [
+                0.72,
+                0.72,
+                0.72
+              ]
+            },
+            "gamer_vidrio": {
+              "scale": [
+                0.49,
+                0.49,
+                0.49
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "scale": [
+                0.72,
+                0.72,
+                0.72
+              ]
+            }
+          }
+        },
+        "sata": {
+          "file": "parts/ssd_sata.glb",
+          "rotation": [
+            1.57079632679,
+            0,
+            0
+          ],
+          "scale": [
+            0.72,
+            0.72,
+            0.72
+          ],
+          "caseProfiles": {
+            "default": {
+              "scale": [
+                0.72,
+                0.72,
+                0.72
+              ]
+            },
+            "negro": {
+              "scale": [
+                0.72,
+                0.72,
+                0.72
+              ]
+            },
+            "gamer_vidrio": {
+              "scale": [
+                0.49,
+                0.49,
+                0.49
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "scale": [
+                0.72,
+                0.72,
+                0.72
+              ]
+            }
+          }
+        }
+      },
+      "notas_sata": "SSD 2.5 SATA montado en la bahía inferior/lateral, separado del ancla M.2 slot_ssd"
+    },
+    "ram": {
+      "anchors": [
+        "slot_ram_1",
+        "slot_ram_2",
+        "slot_ram_3",
+        "slot_ram_4"
+      ],
+      "variants": {
+        "default": {
+          "file": "parts/ram.glb",
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.743583983396096,
+            0.910644805599307,
+            1
+          ],
+          "offset": [
+            0.02,
+            -0.09199999284744262,
+            0.005000000834465029
+          ],
+          "caseProfiles": {
+            "default": {
+              "offset": [
+                0,
+                -0.015,
+                -0.006
+              ]
+            },
+            "negro": {
+              "offset": [
+                0,
+                -0.015,
+                -0.006
+              ]
+            },
+            "gamer_vidrio": {
+              "offset": [
+                0.02,
+                -0.09199999284744262,
+                0.005000000834465029
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                0.743583983396096,
+                0.910644805599307,
+                1
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "offset": [
+                0,
+                -0.015,
+                -0.006
+              ]
+            }
+          }
+        },
+        "rgb": {
+          "file": "parts/ram_rgb.glb",
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "offset": [
+            0.02,
+            -0.09599999284744262,
+            -0.0040000000000000036
+          ],
+          "caseProfiles": {
+            "default": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "offset": [
+                0,
+                -0.015,
+                -0.006
+              ]
+            },
+            "negro": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "offset": [
+                0,
+                -0.015,
+                -0.006
+              ]
+            },
+            "gamer_vidrio": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "offset": [
+                0.02,
+                -0.09599999284744262,
+                -0.0040000000000000036
+              ],
+              "scale": [
+                1,
+                1,
+                1
+              ]
+            },
+            "gamer_vidrio_v2": {
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "offset": [
+                0,
+                -0.015,
+                -0.006
+              ]
+            }
+          }
+        }
+      },
+      "nota": "1 modelo clonado por modulo; orden de llenado 1,2,3,4",
+      "notas_rgb": "nodo rgb_bar = barra luminosa (emisivo cian/menta), animable por emissiveIntensity"
+    }
+  },
+  "perifericos": {
+    "laptop": "parts/laptop.glb",
+    "monitor": "parts/monitor.glb",
+    "teclado": "parts/teclado.glb",
+    "mouse": "parts/mouse.glb"
+  },
+  "hero": "parts/pc_armada.glb",
+  "camara_presets": {
+    "general": {
+      "pos": [
+        -0.07953250194180643,
+        0.2881513939364341,
+        0.3630185116739116
+      ],
+      "target": [
+        -0.09532303177497009,
+        0.2772172181566331,
+        -0.03318458159000974
+      ],
+      "fov": 30
+    },
+    "placa": {
+      "pos": [
+        0.2,
+        0.34,
+        0.34
+      ],
+      "target": [
+        -0.04,
+        0.27,
+        -0.1
+      ],
+      "fov": 30
+    },
+    "cpu": {
+      "pos": [
+        0.05,
+        0.4,
+        0.22
+      ],
+      "target": [
+        -0.07,
+        0.32,
+        -0.095
+      ],
+      "fov": 30
+    },
+    "ram": {
+      "pos": [
+        0.25,
+        0.36,
+        0.22
+      ],
+      "target": [
+        0.03,
+        0.31,
+        -0.085
+      ],
+      "fov": 30
+    },
+    "gpu": {
+      "pos": [
+        0.38,
+        0.3,
+        0.34
+      ],
+      "target": [
+        0.12,
+        0.27,
+        -0.06
+      ],
+      "fov": 30
+    },
+    "psu": {
+      "pos": [
+        0.2,
+        0.16,
+        0.34
+      ],
+      "target": [
+        -0.05,
+        0.07,
+        -0.04
+      ],
+      "fov": 30
+    },
+    "cooler": {
+      "pos": [
+        0.05,
+        0.42,
+        0.22
+      ],
+      "target": [
+        -0.07,
+        0.32,
+        -0.075
+      ],
+      "fov": 30
+    },
+    "ssd": {
+      "pos": [
+        0.05,
+        0.3,
+        0.22
+      ],
+      "target": [
+        -0.07,
+        0.24,
+        -0.098
+      ],
+      "fov": 30
+    },
+    "case": {
+      "pos": [
+        0.52,
+        0.46,
+        0.78
+      ],
+      "target": [
+        0,
+        0.22,
+        -0.02
+      ],
+      "fov": 30
+    }
+  }
+}

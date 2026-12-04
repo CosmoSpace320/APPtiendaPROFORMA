@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const REFERENCE_ROOT = new URL('/reference-media/tacnalaptop-base/', location.origin);
+const ASSET_ROOT = new URL('/project-assets/', location.origin);
 const CASES = ['default', 'negro', 'gamer_vidrio', 'gamer_vidrio_v2'];
 const CAMERA_PRESETS = ['general', 'placa', 'cpu', 'ram', 'gpu', 'psu', 'cooler', 'ssd'];
 const PART_LABELS = {
@@ -678,8 +678,8 @@ async function start() {
   [OrbitControls, TransformControls] = await loadControls();
   initializeScene();
   const [manifestResponse, anchorsResponse] = await Promise.all([
-    fetch(new URL('parts_manifest.json', REFERENCE_ROOT)),
-    fetch(new URL('parts/anchors.json', REFERENCE_ROOT))
+    fetch(new URL('parts_manifest.json', ASSET_ROOT)),
+    fetch(new URL('parts/anchors.json', ASSET_ROOT))
   ]);
   if (!manifestResponse.ok) throw new Error(`No se pudo leer parts_manifest.json (HTTP ${manifestResponse.status}).`);
   if (!anchorsResponse.ok) throw new Error(`No se pudo leer anchors.json (HTTP ${anchorsResponse.status}).`);
@@ -731,7 +731,7 @@ async function start() {
 
 async function syncToAndroid() {
   const confirmed = window.confirm(
-    'Copiar los GLB generados y los JSON calibrados al proyecto Android y ejecutar su validador?'
+    'Copiar los GLB generados al proyecto Android y ejecutar su validador? Los JSON se copian solo si la calibración usa una fuente externa.'
   );
   if (!confirmed) return;
   syncButton.disabled = true;

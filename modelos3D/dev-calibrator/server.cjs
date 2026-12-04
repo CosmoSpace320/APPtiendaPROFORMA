@@ -10,17 +10,8 @@ const TOOL_ROOT = path.resolve(__dirname);
 const RESOURCE_ROOT = path.resolve(
   process.env.TACNALAPTOP_RESOURCE_ROOT || path.resolve(__dirname, '..', '..')
 );
-const REFERENCE_ROOT = path.resolve(
-  process.env.TACNALAPTOP_REFERENCE_ROOT ||
-    path.join(RESOURCE_ROOT, 'reference-media', 'tacnalaptop-base')
-);
-const GENERATED_ROOT = path.resolve(
-  process.env.TACNALAPTOP_GENERATED_ROOT ||
-    path.join(RESOURCE_ROOT, 'generated', 'tacnalaptop-parts')
-);
 const ANDROID_PROJECT_ROOT = path.resolve(
-  process.env.TACNALAPTOP_ANDROID_PROJECT_ROOT ||
-    'C:\\Users\\Kenedy\\AndroidStudioProjects\\TACNALAPTOP_Servicios_web'
+  process.env.TACNALAPTOP_ANDROID_PROJECT_ROOT || RESOURCE_ROOT
 );
 const ANDROID_ASSET_ROOT = path.join(
   ANDROID_PROJECT_ROOT,
@@ -29,6 +20,14 @@ const ANDROID_ASSET_ROOT = path.join(
   'main',
   'assets',
   '3d'
+);
+const THREE_VENDOR_ROOT = path.join(ANDROID_ASSET_ROOT, 'stage', 'vendor', 'three');
+const REFERENCE_ROOT = path.resolve(
+  process.env.TACNALAPTOP_REFERENCE_ROOT || ANDROID_ASSET_ROOT
+);
+const GENERATED_ROOT = path.resolve(
+  process.env.TACNALAPTOP_GENERATED_ROOT ||
+    path.join(RESOURCE_ROOT, 'generated', 'tacnalaptop-parts')
 );
 const ANCHORS_PATH = path.join(REFERENCE_ROOT, 'parts', 'anchors.json');
 const MANIFEST_PATH = path.join(REFERENCE_ROOT, 'parts_manifest.json');
@@ -150,7 +149,7 @@ function serializeJson(value) {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
-function writeAtomically(filePath, content) {
+function writeTextAtomically(filePath, content) {
   const tempPath = `${filePath}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   fs.writeFileSync(tempPath, content, { flag: 'wx' });
   try {
@@ -185,11 +184,16 @@ function resolveModelFile(fileName) {
       !/^[a-z0-9_-]+\.glb$/i.test(fileName)) {
     throw new HttpError(400, 'Nombre de modelo GLB inválido.');
   }
+  const projectAsset = path.join(REFERENCE_ROOT, 'parts', fileName);
+  if (regularFile(projectAsset)) {
+    const source = path.resolve(REFERENCE_ROOT) === path.resolve(ANDROID_ASSET_ROOT)
+      ? 'project'
+      : 'reference';
+    return { filePath: projectAsset, source };
+  }
   const generated = path.join(GENERATED_ROOT, fileName);
   if (regularFile(generated)) return { filePath: generated, source: 'generated' };
-  const reference = path.join(REFERENCE_ROOT, 'parts', fileName);
-  if (regularFile(reference)) return { filePath: reference, source: 'reference' };
-  throw new HttpError(404, `No se encontró ${fileName} en generated ni en reference-media.`);
+  throw new HttpError(404, `No se encontró ${fileName} en los assets del proyecto ni en generated.`);
 }
 
 function saveCalibration(calibration) {
@@ -229,8 +233,8 @@ function saveCalibration(calibration) {
     { label: 'parts_manifest', filePath: MANIFEST_PATH }
   ]);
   try {
-    writeAtomically(ANCHORS_PATH, serializeJson(anchors));
-    writeAtomically(MANIFEST_PATH, serializeJson(manifest));
+    writeTextAtomically(ANCHORS_PATH, serializeJson(anchors));
+    writeTextAtomically(MANIFEST_PATH, serializeJson(manifest));
   } catch (error) {
     const restoreErrors = [];
     for (const [filePath, original] of [
@@ -238,7 +242,7 @@ function saveCalibration(calibration) {
       [MANIFEST_PATH, originalManifest]
     ]) {
       try {
-        writeAtomically(filePath, original);
+        writeTextAtomically(filePath, original);
       } catch (restoreError) {
         restoreErrors.push(restoreError.message);
       }
@@ -264,19 +268,25 @@ function resolveStaticPath(pathname) {
   } catch {
     throw new HttpError(400, 'Ruta URL inválida.');
   }
-  const referencePrefix = '/reference-media/tacnalaptop-base/';
+  const projectAssetsPrefix = '/project-assets/';
+  const legacyReferencePrefix = '/reference-media/tacnalaptop-base/';
   const threePrefix = '/vendor/three/';
   const controlsPrefix = '/vendor/controls/';
   let base;
   let relative;
-  if (decodedPath.startsWith(referencePrefix)) {
+  const assetPrefix = decodedPath.startsWith(projectAssetsPrefix)
+    ? projectAssetsPrefix
+    : decodedPath.startsWith(legacyReferencePrefix)
+      ? legacyReferencePrefix
+      : null;
+  if (assetPrefix) {
     base = REFERENCE_ROOT;
-    relative = decodedPath.slice(referencePrefix.length);
+    relative = decodedPath.slice(assetPrefix.length);
     if (!/^(?:parts_manifest\.json|pc_compatibility_rules\.json|parts\/(?:anchors\.json|[a-z0-9_-]+\.glb))$/i.test(relative)) {
-      throw new HttpError(404, 'Recurso de referencia no encontrado.');
+      throw new HttpError(404, 'Recurso de assets no encontrado.');
     }
   } else if (decodedPath.startsWith(threePrefix)) {
-    base = path.join(TOOL_ROOT, 'vendor', 'three');
+    base = THREE_VENDOR_ROOT;
     relative = decodedPath.slice(threePrefix.length);
   } else if (decodedPath.startsWith(controlsPrefix)) {
     base = path.join(TOOL_ROOT, 'vendor', 'controls');
@@ -330,7 +340,7 @@ function validateLocalOrigin(request) {
   }
 }
 
-function writeAtomically(destination, source) {
+function copyFileAtomically(destination, source) {
   const temporary = `${destination}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   fs.copyFileSync(source, temporary, fs.constants.COPYFILE_EXCL);
   try {
@@ -348,7 +358,7 @@ function formatCommandOutput(value) {
 
 function syncToAndroid() {
   if (!regularFile(MANIFEST_PATH) || !regularFile(ANCHORS_PATH)) {
-    throw new Error('No se encontraron anchors.json y parts_manifest.json en reference-media/tacnalaptop-base.');
+    throw new Error(`No se encontraron anchors.json y parts_manifest.json en ${REFERENCE_ROOT}.`);
   }
   if (!regularFile(path.join(ANDROID_PROJECT_ROOT, 'validate_parts_manifest.js'))) {
     throw new Error('No se encontró validate_parts_manifest.js en la raíz del proyecto Android.');
@@ -373,16 +383,18 @@ function syncToAndroid() {
     }
     return { source, destination };
   });
-  plan.push(
-    {
-      source: ANCHORS_PATH,
-      destination: path.join(ANDROID_ASSET_ROOT, 'parts', 'anchors.json')
-    },
-    {
-      source: MANIFEST_PATH,
-      destination: path.join(ANDROID_ASSET_ROOT, 'parts_manifest.json')
-    }
-  );
+  if (path.resolve(REFERENCE_ROOT) !== path.resolve(ANDROID_ASSET_ROOT)) {
+    plan.push(
+      {
+        source: ANCHORS_PATH,
+        destination: path.join(ANDROID_ASSET_ROOT, 'parts', 'anchors.json')
+      },
+      {
+        source: MANIFEST_PATH,
+        destination: path.join(ANDROID_ASSET_ROOT, 'parts_manifest.json')
+      }
+    );
+  }
 
   const previousFiles = new Map(
     plan.map(({ destination }) => [
@@ -392,7 +404,7 @@ function syncToAndroid() {
   );
   try {
     fs.mkdirSync(path.join(ANDROID_ASSET_ROOT, 'parts'), { recursive: true });
-    for (const { source, destination } of plan) writeAtomically(destination, source);
+    for (const { source, destination } of plan) copyFileAtomically(destination, source);
     let validation;
     try {
       validation = execFileSync(
