@@ -362,7 +362,7 @@ function addEnvironment() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x050507);
   scene.fog = new THREE.FogExp2(0x080a10, 0.55);
-  camera = new THREE.PerspectiveCamera(30, 1, 0.01, 50);
+  camera = new THREE.PerspectiveCamera(30, 1, 0.005, 50);
   camera.position.set(0.52, 0.46, 0.78);
   camera.lookAt(cameraTarget);
 
@@ -1489,11 +1489,10 @@ function focus(preset = 'general') {
   const from = camera.position.clone();
   const fromTarget = cameraTarget.clone();
   const toTarget = focusTarget.clone();
-  let marginFactor = 1.22;
-  if (slot === 'cooler' || slot === 'gpu') marginFactor = 1.55;
-  if (liquidCooler) marginFactor = 1.55;
+  let marginFactor = 1.45;
+  if (slot === 'cooler' || slot === 'gpu' || liquidCooler) marginFactor = 1.65;
   const distance = hasBounds
-    ? Math.max(radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * marginFactor, 0.3)
+    ? Math.max(radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * marginFactor, 0.36)
     : new THREE.Vector3(...value.pos).distanceTo(presetTarget) *
       (preset === 'general' ? 1.18 : 1.08);
   const to = toTarget.clone().addScaledVector(viewDirection, distance);
@@ -1745,7 +1744,15 @@ function onPointerUp(event) {
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
     const roots = caseRoot ? [caseRoot] : [];
-    const hit = raycaster.intersectObjects(roots, true)[0];
+    const hits = raycaster.intersectObjects(roots, true);
+    const selectableHits = hits.filter((hit) =>
+      hit.object.visible && !/glass_panel|glass|shroud_window/i.test(hit.object.name)
+    );
+    const hit = selectableHits.find((candidate) => {
+      const slot = nearestSlot(candidate.object);
+      return slot != null && slot !== 'case';
+    })
+      || selectableHits.find((candidate) => nearestSlot(candidate.object) === 'case');
     const slot = hit ? nearestSlot(hit.object) : null;
     if (slot) {
       highlight(slot);

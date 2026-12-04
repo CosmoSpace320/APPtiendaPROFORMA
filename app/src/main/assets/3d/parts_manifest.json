@@ -297,24 +297,24 @@
           "file": "parts/ram.glb",
           "rotation": [0, 0, 0],
           "scale": [1, 1, 1],
-          "offset": [0, -0.015, 0.002],
+          "offset": [0, -0.015, -0.006],
           "caseProfiles": {
-            "default": { "offset": [0, -0.015, 0.002] },
-            "negro": { "offset": [0, -0.015, 0.002] },
-            "gamer_vidrio": { "offset": [0.020, -0.075, 0.002] },
-            "gamer_vidrio_v2": { "offset": [0, -0.015, 0.002] }
+            "default": { "offset": [0, -0.015, -0.006] },
+            "negro": { "offset": [0, -0.015, -0.006] },
+            "gamer_vidrio": { "offset": [0.020, -0.075, -0.004] },
+            "gamer_vidrio_v2": { "offset": [0, -0.015, -0.006] }
           }
         },
         "rgb": {
           "file": "parts/ram_rgb.glb",
           "rotation": [0, 0, 0],
           "scale": [1, 1, 1],
-          "offset": [0, -0.015, 0.002],
+          "offset": [0, -0.015, -0.006],
           "caseProfiles": {
-            "default": { "rotation": [0, 0, 0], "offset": [0, -0.015, 0.002] },
-            "negro": { "rotation": [0, 0, 0], "offset": [0, -0.015, 0.002] },
-            "gamer_vidrio": { "rotation": [0, 0, 0], "offset": [0.020, -0.075, 0.002] },
-            "gamer_vidrio_v2": { "rotation": [0, 0, 0], "offset": [0, -0.015, 0.002] }
+            "default": { "rotation": [0, 0, 0], "offset": [0, -0.015, -0.006] },
+            "negro": { "rotation": [0, 0, 0], "offset": [0, -0.015, -0.006] },
+            "gamer_vidrio": { "rotation": [0, 0, 0], "offset": [0.020, -0.075, -0.004] },
+            "gamer_vidrio_v2": { "rotation": [0, 0, 0], "offset": [0, -0.015, -0.006] }
           }
         }
       },

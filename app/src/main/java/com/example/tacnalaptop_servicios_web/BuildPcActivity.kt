@@ -687,6 +687,16 @@ class BuildPcActivity : AppCompatActivity() {
 
     private fun updateShowcasePins(pinsJson: String) {
         val pins = JSONArray(pinsJson)
+        val slotTitles = mapOf(
+            "case" to "Gabinete",
+            "placa" to "Placa madre",
+            "cpu" to "Procesador",
+            "ram" to "Memoria RAM",
+            "gpu" to "Tarjeta gráfica",
+            "ssd" to "Almacenamiento",
+            "cooler" to "Refrigeración",
+            "psu" to "Fuente"
+        )
         val fallbackBySlot = mapOf(
             "case" to R.drawable.clay_gabinete,
             "placa" to R.drawable.clay_placa,
@@ -701,18 +711,24 @@ class BuildPcActivity : AppCompatActivity() {
         for (index in 0 until pins.length()) {
             val pin = pins.optJSONObject(index) ?: continue
             val slot = pin.optString("slot")
-            val product = if (slot == "ssd") {
-                multiSelections["ssd"]?.firstOrNull() ?: selectedProducts["ssd"]
+            if (!selectedProducts.containsKey(slot)) continue
+            val selectedProduct = selectedProducts[slot] ?: continue
+            val units = if (slot == "ram" || slot == "ssd") {
+                multiSelections[slot].orEmpty().ifEmpty { listOf(selectedProduct) }
             } else {
-                selectedProducts[slot]
+                listOf(selectedProduct)
             }
+            val product = units.first()
+            val price = formatPrice(units.sumOf { it.precio })
             showcasePins += ShowcasePin(
                 slot = slot,
-                label = product?.nombre ?: pin.optString("label"),
+                label = product.nombre,
                 x = pin.optDouble("x", 0.5).toFloat(),
                 y = pin.optDouble("y", 0.5).toFloat(),
-                imageUrl = product?.imagen,
-                fallbackRes = fallbackBySlot[slot] ?: R.drawable.clay_gabinete
+                imageUrl = product.imagen,
+                fallbackRes = fallbackBySlot[slot] ?: R.drawable.clay_gabinete,
+                slotTitle = slotTitles[slot] ?: slot,
+                priceText = price
             )
         }
         showcasePinOverlay.setShowcasePins(showcasePins)
@@ -739,6 +755,10 @@ class BuildPcActivity : AppCompatActivity() {
 
     private fun editBuild() {
         buildComplete = false
+        controlsScroll.animate().cancel()
+        controlsHidden = false
+        controlsScroll.alpha = 1f
+        controlsScroll.translationY = 0f
         stageView.setBuildCompleteMode(false)
         stageView.setFullShowcaseMode(false)
         stageView.setHudHidden(false)
@@ -1037,6 +1057,7 @@ class BuildPcActivity : AppCompatActivity() {
     }
 
     private fun onStagePartTapped(slot: String) {
+        if (controlsHidden && !buildComplete) toggleControlsPanel()
         val index = stages.indexOfFirst { it.slot == slot }
         if (index >= 0) {
             currentStage = index

@@ -8,16 +8,17 @@ import android.graphics.RectF
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.AttributeSet
+import android.util.LruCache
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.graphics.Rect
+import kotlin.math.min
 import com.example.tacnalaptop_servicios_web.ui.motion.Motion
 import com.example.tacnalaptop_servicios_web.ui.motion.animationsEnabled
 import kotlin.math.ceil
-import android.graphics.Rect
-import android.util.LruCache
 import com.android.volley.toolbox.ImageRequest
 import com.android.volley.toolbox.Volley
 import com.android.volley.DefaultRetryPolicy
@@ -28,7 +29,9 @@ data class ShowcasePin(
     val x: Float,
     val y: Float,
     val imageUrl: String?,
-    val fallbackRes: Int
+    val fallbackRes: Int,
+    val slotTitle: String = "",
+    val priceText: String = ""
 )
 
 class CalloutPinView @JvmOverloads constructor(
@@ -75,10 +78,69 @@ class CalloutPinView @JvmOverloads constructor(
     private var showcasePins = emptyList<ShowcasePin>()
     private val queue = Volley.newRequestQueue(context.applicationContext)
     private val bitmapCache = LruCache<String, Bitmap>(24)
+    private val fallbackBitmapCache = LruCache<Int, Bitmap>(8)
     private val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(217, 13, 17, 23)
         style = Paint.Style.FILL
     }
+    private val showcaseLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(217, 248, 250, 252)
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f * density
+    }
+    private val showcaseDotHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(90, 248, 250, 252)
+        style = Paint.Style.FILL
+    }
+    private val showcaseDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(248, 250, 252)
+        style = Paint.Style.FILL
+    }
+    private val showcaseBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(217, 248, 250, 252)
+        style = Paint.Style.STROKE
+        strokeWidth = density
+    }
+    private val showcaseCategoryPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(56, 189, 248)
+        textSize = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            9f,
+            resources.displayMetrics
+        )
+        typeface = android.graphics.Typeface.create(
+            "sans-serif",
+            android.graphics.Typeface.BOLD
+        )
+    }
+    private val showcaseLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(248, 250, 252)
+        textSize = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            10f,
+            resources.displayMetrics
+        )
+        typeface = android.graphics.Typeface.create(
+            "sans-serif-medium",
+            android.graphics.Typeface.NORMAL
+        )
+    }
+    private val showcasePricePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(52, 211, 153)
+        textSize = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            9.5f,
+            resources.displayMetrics
+        )
+        typeface = android.graphics.Typeface.create(
+            "sans-serif",
+            android.graphics.Typeface.BOLD
+        )
+    }
+    private val showcaseCardRect = RectF()
+    private val showcasePhotoRect = RectF()
+    private val showcaseSourceRect = Rect()
+    private val showcaseImagePaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     init {
         isClickable = false
@@ -104,6 +166,11 @@ class CalloutPinView @JvmOverloads constructor(
     fun setShowcasePins(pins: List<ShowcasePin>) {
         showcasePins = pins
         pins.forEach { pin ->
+            if (fallbackBitmapCache[pin.fallbackRes] == null) {
+                BitmapFactory.decodeResource(resources, pin.fallbackRes)?.let {
+                    fallbackBitmapCache.put(pin.fallbackRes, it)
+                }
+            }
             val url = pin.imageUrl?.trim().orEmpty()
             if (url.isBlank() || bitmapCache[url] != null) return@forEach
             queue.add(
@@ -161,85 +228,76 @@ class CalloutPinView @JvmOverloads constructor(
     }
 
     private fun drawShowcasePins(canvas: Canvas) {
-        val cardWidth = 132f * density
-        val cardHeight = 56f * density
+        val cardHeight = 62f * density
         val edgeMargin = 10f * density
-        val lineColor = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(217, 248, 250, 252)
-            style = Paint.Style.STROKE
-            strokeWidth = 1.5f * density
-        }
-        val dotHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(90, 248, 250, 252)
-            style = Paint.Style.FILL
-        }
-        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(248, 250, 252)
-            style = Paint.Style.FILL
-        }
-        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(248, 250, 252)
-            textSize = 10f * density
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-        }
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(217, 248, 250, 252)
-            style = Paint.Style.STROKE
-            strokeWidth = density
-        }
-        val slotCount = showcasePins.size.coerceAtLeast(1)
+        val cardWidth = min(168f * density, (width - edgeMargin * 3f).coerceAtLeast(0f) / 2f)
+        val leftCount = (showcasePins.size + 1) / 2
+        val rightCount = showcasePins.size / 2
         showcasePins.forEachIndexed { index, pin ->
             val px = pin.x.coerceIn(0f, 1f) * width
             val py = pin.y.coerceIn(0f, 1f) * height
             val onLeft = index % 2 == 0
             val row = index / 2
-            val rowsPerSide = (slotCount + 1) / 2
-            val cardY = edgeMargin + row * ((height - cardHeight - edgeMargin * 2) /
-                rowsPerSide.coerceAtLeast(1)).coerceAtLeast(cardHeight * 0.15f)
+            val rowsPerSide = if (onLeft) leftCount else rightCount
+            val availableHeight = (height - edgeMargin * 2f - cardHeight).coerceAtLeast(0f)
+            val rowSpacing = if (rowsPerSide > 1) availableHeight / (rowsPerSide - 1) else 0f
+            val cardY = (edgeMargin + row * rowSpacing)
                 .coerceIn(edgeMargin, (height - cardHeight - edgeMargin).coerceAtLeast(edgeMargin))
             val cardX = if (onLeft) edgeMargin else width - cardWidth - edgeMargin
             val cardCenterY = cardY + cardHeight * 0.5f
 
-            canvas.drawCircle(px, py, 7f * density, dotHalo)
-            canvas.drawCircle(px, py, 3.5f * density, dotPaint)
-            canvas.drawLine(px, py, if (onLeft) cardX + cardWidth else cardX, cardCenterY, lineColor)
+            canvas.drawCircle(px, py, 7f * density, showcaseDotHaloPaint)
+            canvas.drawCircle(px, py, 3.5f * density, showcaseDotPaint)
+            canvas.drawLine(
+                px,
+                py,
+                if (onLeft) cardX + cardWidth else cardX,
+                cardCenterY,
+                showcaseLinePaint
+            )
 
-            val cardRect = RectF(cardX, cardY, cardX + cardWidth, cardY + cardHeight)
-            canvas.drawRoundRect(cardRect, 12f * density, 12f * density, cardPaint)
-            canvas.drawRoundRect(cardRect, 12f * density, 12f * density, borderPaint)
+            showcaseCardRect.set(cardX, cardY, cardX + cardWidth, cardY + cardHeight)
+            canvas.drawRoundRect(showcaseCardRect, 12f * density, 12f * density, cardPaint)
+            canvas.drawRoundRect(showcaseCardRect, 12f * density, 12f * density, showcaseBorderPaint)
 
-            val photoSize = 44f * density
-            val photoRect = RectF(
+            val photoSize = 34f * density
+            showcasePhotoRect.set(
                 cardX + 6f * density,
                 cardY + 6f * density,
                 cardX + 6f * density + photoSize,
                 cardY + 6f * density + photoSize
             )
-            val bitmap = pin.imageUrl?.let { bitmapCache[it.trim()] } ?: BitmapFactory.decodeResource(
-                resources,
-                pin.fallbackRes
-            )
+            val bitmap = pin.imageUrl?.let { bitmapCache[it.trim()] }
+                ?: fallbackBitmapCache[pin.fallbackRes]
             if (bitmap != null) {
-                val source = Rect(0, 0, bitmap.width, bitmap.height)
-                canvas.drawBitmap(bitmap, source, photoRect, Paint(Paint.FILTER_BITMAP_FLAG))
+                showcaseSourceRect.set(0, 0, bitmap.width, bitmap.height)
+                canvas.drawBitmap(bitmap, showcaseSourceRect, showcasePhotoRect, showcaseImagePaint)
             } else {
-                canvas.drawRoundRect(photoRect, 8f * density, 8f * density, fillPaint)
+                canvas.drawRoundRect(showcasePhotoRect, 8f * density, 8f * density, fillPaint)
             }
-            val textX = photoRect.right + 6f * density
-            val maxWidth = cardX + cardWidth - textX - 6f * density
-            val label = pin.label
-            val clipped = if (labelPaint.measureText(label) <= maxWidth) label else {
-                var end = label.length
-                while (end > 1 && labelPaint.measureText(label.substring(0, end) + "…") > maxWidth) end--
-                label.substring(0, end) + "…"
-            }
-            canvas.drawText(
-                clipped,
-                textX,
-                cardY + cardHeight * 0.58f,
-                labelPaint
-            )
+            val textX = showcasePhotoRect.right + 6f * density
+            val textRight = cardX + cardWidth - 6f * density
+            val maxWidth = (textRight - textX).coerceAtLeast(0f)
+            val titleMetrics = showcaseCategoryPaint.fontMetrics
+            val firstBaseline = cardY + 6f * density - titleMetrics.ascent
+            val secondBaseline = firstBaseline + 15f * density
+            val thirdBaseline = secondBaseline + 15f * density
+            val clippedLabel = ellipsize(pin.label, showcaseLabelPaint, maxWidth)
+            val clippedTitle = ellipsize(pin.slotTitle, showcaseCategoryPaint, maxWidth)
+            val clippedPrice = ellipsize(pin.priceText, showcasePricePaint, maxWidth)
+            canvas.drawText(clippedTitle, textX, firstBaseline, showcaseCategoryPaint)
+            canvas.drawText(clippedLabel, textX, secondBaseline, showcaseLabelPaint)
+            canvas.drawText(clippedPrice, textX, thirdBaseline, showcasePricePaint)
         }
+    }
+
+    private fun ellipsize(text: String, paint: Paint, maxWidth: Float): String {
+        if (paint.measureText(text) <= maxWidth) return text
+        var end = text.length
+        while (end > 0 && paint.measureText(text, 0, end) + paint.measureText("…") > maxWidth) {
+            end--
+        }
+        return if (end == 0) "" else text.substring(0, end) + "…"
     }
 
     override fun onAttachedToWindow() {
