@@ -84,9 +84,9 @@
     "gamer_vidrio": {
       "slot_cables_origin": [0.0, 0.0, 0.0],
       "slot_ssd_2": [
-        -0.055,
-        0.195,
-        -0.1
+        -0.050,
+        0.220,
+        -0.095
       ],
       "slot_ssd_sata": [
         0.117,

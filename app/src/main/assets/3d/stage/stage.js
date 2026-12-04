@@ -59,10 +59,13 @@ let orbitPhi = 0.6;
 let orbitTheta = 1.1;
 let caseRevision = 0;
 let finalShowcase = false;
+let fullShowcaseMode = false;
+let hudHidden = false;
 let cameraTransition = null;
 let loadingStateNotified = false;
 let lastFocusedSlot = 'general';
 let lastStorageAnchorName = null;
+let lastShowcasePinsEmit = 0;
 const cinematicStage = {
   focusSlot: null,
   buildComplete: false,
@@ -209,11 +212,12 @@ function requestRender() {
 function updateCinematicStage(delta) {
   const blend = 1 - Math.exp(-6 * delta);
   const focused = Boolean(cinematicStage.focusSlot);
+  const showcase = fullShowcaseMode;
   let changing = false;
   for (const state of cinematicStage.materials) {
     if (!state.root.parent && state.root !== caseRoot) continue;
     const active = focused && state.slot === cinematicStage.focusSlot;
-    const target = focused && !active ? 0.22 : 1;
+    const target = showcase ? 1 : focused && !active ? 0.22 : 1;
     state.factor += (target - state.factor) * blend;
     if (Math.abs(target - state.factor) > 0.002) changing = true;
     if (state.material.color && state.baseColor) {
@@ -225,17 +229,17 @@ function updateCinematicStage(delta) {
         (state.isRgb ? (cinematicStage.buildComplete ? 1.25 : active ? 1.5 : 0.18) : 1);
     }
     if (state.isGlass) {
-      const opacityFactor = focused ? 0.12 : cinematicStage.buildComplete ? 0.82 : 0.45;
+      const opacityFactor = showcase ? 0.82 : focused ? 0.12 : cinematicStage.buildComplete ? 0.82 : 0.45;
       state.material.opacity = state.baseOpacity * opacityFactor;
     }
-    state.rimUniforms.intensity.value = focused ? (active ? 1.15 : 0.06) :
+    state.rimUniforms.intensity.value = showcase ? 0.5 : focused ? (active ? 1.15 : 0.06) :
       cinematicStage.buildComplete ? 0.5 : 0.16;
   }
 
-  const keyTarget = cinematicStage.buildComplete ? 2.0 : focused ? 0.95 : 1.45;
-  const fillTarget = cinematicStage.buildComplete ? 1.15 : focused ? 0.35 : 0.72;
-  const rimTarget = cinematicStage.buildComplete ? 1.5 : focused ? 2.2 : 0.85;
-  const spotTarget = focused ? 5.5 : cinematicStage.buildComplete ? 1.15 : 0.15;
+  const keyTarget = showcase ? 2.4 : cinematicStage.buildComplete ? 2.0 : focused ? 0.95 : 1.45;
+  const fillTarget = showcase ? 1.8 : cinematicStage.buildComplete ? 1.15 : focused ? 0.35 : 0.72;
+  const rimTarget = showcase ? 1.8 : cinematicStage.buildComplete ? 1.5 : focused ? 2.2 : 0.85;
+  const spotTarget = showcase ? 0 : focused ? 5.5 : cinematicStage.buildComplete ? 1.15 : 0.15;
   const keyLight = cinematicStage.keyLight;
   const fillLight = cinematicStage.fillLight;
   const rimLight = cinematicStage.rimLight;
@@ -305,6 +309,7 @@ function renderFrame(now) {
     if (raw === 1) activeAnimations.delete(animation);
   }
   renderer.render(scene, camera);
+  if (fullShowcaseMode) emitShowcasePins();
   if (modelLoaded && !sceneReadyNotified) {
     sceneReadyNotified = true;
     if (typeof bridge?.onSceneReady === 'function') bridge.onSceneReady();
@@ -1300,6 +1305,15 @@ async function setStorageVariants(variants) {
     drive.userData.variant = entry.variant;
     drive.userData.anchorIndex = anchorIndex;
     drive.userData.path = entry.path;
+    if (!entry.isSata) {
+      drive.traverse((node) => {
+        if (!node.isMesh) return;
+        const name = String(node.name || '').toLowerCase();
+        if (/(cover|capsule|heatsink|shroud|shield|dissip|thermal|m2_cover)/.test(name)) {
+          node.visible = false;
+        }
+      });
+    }
     placePart(drive, entry.mountSlot, entry.variant, position);
     configureSolidPart(drive, 'ssd');
     mountPart(drive, 'ssd', entry.path, revision);
@@ -1317,6 +1331,54 @@ async function setStorageVariants(variants) {
   }
   if (mountedCount > 0 && lastFocusedSlot === 'ssd') focus('ssd');
   syncCables();
+}
+
+function emitShowcasePins() {
+  if (!caseRoot || !camera || !renderer) return;
+  const now = performance.now();
+  if (now - lastShowcasePinsEmit < 45) return;
+  lastShowcasePinsEmit = now;
+  camera.updateMatrixWorld(true);
+  const labels = {
+    case: 'Gabinete',
+    placa: 'Placa madre',
+    cpu: 'Procesador',
+    ram: 'Memoria RAM',
+    gpu: 'Tarjeta gráfica',
+    ssd: 'Almacenamiento',
+    cooler: 'Refrigeración',
+    psu: 'Fuente'
+  };
+  const slots = ['case', 'placa', 'cpu', 'ram', 'gpu', 'ssd', 'cooler', 'psu'];
+  const pins = [];
+  slots.forEach((slot) => {
+    const bounds = new THREE.Box3();
+    let found = false;
+    if (slot === 'case') {
+      bounds.setFromObject(caseRoot);
+      found = !bounds.isEmpty();
+    } else {
+      caseRoot.children.forEach((child) => {
+        if (child.userData.slot === slot) {
+          child.updateWorldMatrix(true, true);
+          bounds.expandByObject(child);
+          found = true;
+        }
+      });
+    }
+    if (!found || bounds.isEmpty()) return;
+    const center = bounds.getCenter(new THREE.Vector3());
+    center.project(camera);
+    if (center.z < -1 || center.z > 1) return;
+    pins.push({
+      slot,
+      label: labels[slot],
+      x: (center.x * 0.5 + 0.5),
+      y: (-center.y * 0.5 + 0.5),
+      visible: center.z >= -1 && center.z <= 1
+    });
+  });
+  emit('showcasePinsUpdated', { pins });
 }
 
 function highlight(slot, color = 0x2ed18b) {
@@ -1389,7 +1451,24 @@ function focus(preset = 'general') {
   cinematicStage.focusTarget.copy(focusTarget);
   cinematicStage.focusRadius = radius;
   const presetTarget = new THREE.Vector3(...value.target);
-  const viewDirection = new THREE.Vector3(...value.pos)
+  const coolerVariant = slot === 'cooler'
+    ? String(recentFocusObjectBySlot.has(slot)
+      ? caseRoot?.getObjectByName(recentFocusObjectBySlot.get(slot))?.userData.variant || ''
+      : '')
+    : '';
+  const liquidCooler = slot === 'cooler' &&
+    (coolerVariant.includes('liquida') || coolerVariant.includes('liquid') ||
+      coolerVariant.includes('aio'));
+  const viewPosition = liquidCooler
+    ? new THREE.Vector3(
+      focusTarget.x + 0.18,
+      Math.max(focusTarget.y + radius * 1.35, 0.44),
+      focusTarget.z + Math.max(radius * 3.2, 0.34)
+    )
+    : slot === 'ssd' && recentFocusObjectBySlot.get('ssd') === 'part_ssd_extra'
+      ? new THREE.Vector3(focusTarget.x + 0.28, focusTarget.y - 0.08, focusTarget.z + 0.34)
+    : new THREE.Vector3(...value.pos);
+  const viewDirection = viewPosition
     .sub(presetTarget)
     .normalize();
   const lightDistance = Math.max(0.42, radius * 2.8);
@@ -1410,8 +1489,11 @@ function focus(preset = 'general') {
   const from = camera.position.clone();
   const fromTarget = cameraTarget.clone();
   const toTarget = focusTarget.clone();
+  let marginFactor = 1.22;
+  if (slot === 'cooler' || slot === 'gpu') marginFactor = 1.55;
+  if (liquidCooler) marginFactor = 1.55;
   const distance = hasBounds
-    ? Math.max(radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.22, 0.3)
+    ? Math.max(radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * marginFactor, 0.3)
     : new THREE.Vector3(...value.pos).distanceTo(presetTarget) *
       (preset === 'general' ? 1.18 : 1.08);
   const to = toTarget.clone().addScaledVector(viewDirection, distance);
@@ -1454,6 +1536,27 @@ function setBuildCompleteMode(enabled) {
     if (wasComplete) focus('general');
   }
   requestRender();
+}
+
+function setFullShowcaseMode(enabled) {
+  fullShowcaseMode = Boolean(enabled);
+  cinematicStage.buildComplete = fullShowcaseMode;
+  cinematicStage.focusSlot = null;
+  finalShowcase = fullShowcaseMode && !reduceMotion;
+  if (fullShowcaseMode) {
+    setViewMode('free');
+    if (tableMesh) tableMesh.visible = true;
+    if (deskMesh) deskMesh.visible = false;
+    focus('general');
+  } else {
+    finalShowcase = false;
+    if (tableMesh) tableMesh.visible = false;
+  }
+  requestRender();
+}
+
+function setHudHidden(enabled) {
+  hudHidden = Boolean(enabled);
 }
 
 function syncOrbitFromCamera() {
@@ -1636,7 +1739,7 @@ function onPointerMove(event) {
 function onPointerUp(event) {
   pointers.delete(event.pointerId);
   if (pointers.size < 2) pinchDistance = 0;
-  if (pointerDown && !dragging && mode === 'assembler') {
+  if (pointerDown && !dragging && mode === 'assembler' && !hudHidden && !fullShowcaseMode) {
     const rect = canvas.getBoundingClientRect();
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1894,6 +1997,8 @@ window.TacnaStage = {
   focusSlot,
   focusComponent,
   setBuildCompleteMode,
+  setFullShowcaseMode,
+  setHudHidden,
   toggleViewMode,
   startFinalShowcase,
   clear: serial('clear', clearAssembly),

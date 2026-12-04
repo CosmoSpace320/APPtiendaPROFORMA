@@ -41,6 +41,8 @@ import com.example.tacnalaptop_servicios_web.ui.motion.formatPrice
 import com.example.tacnalaptop_servicios_web.ui.motion.haptic
 import com.example.tacnalaptop_servicios_web.ui.motion.pressScale
 import com.example.tacnalaptop_servicios_web.ui.showcase.PcStageView
+import com.example.tacnalaptop_servicios_web.ui.showcase.CalloutPinView
+import com.example.tacnalaptop_servicios_web.ui.showcase.ShowcasePin
 import com.example.tacnalaptop_servicios_web.ui.showcase.installAmbientGlassBackdrop
 import com.example.tacnalaptop_servicios_web.ui.showcase.loadAnimatedWebp
 import com.google.android.material.button.MaterialButton
@@ -85,6 +87,9 @@ class BuildPcActivity : AppCompatActivity() {
     private lateinit var session: SessionManager
     private lateinit var queue: RequestQueue
     private lateinit var stageView: PcStageView
+    private lateinit var showcasePinOverlay: CalloutPinView
+    private lateinit var fullShowcaseBottom: View
+    private lateinit var buildHudLayout: View
     private lateinit var checkResults: LinearLayout
     private lateinit var showAllOptionsButton: View
     private lateinit var retryStageButton: MaterialButton
@@ -149,6 +154,9 @@ class BuildPcActivity : AppCompatActivity() {
         checkResults = findViewById(R.id.layoutBuildChecks)
         showAllOptionsButton = findViewById(R.id.btnShowAllBuildOptions)
         stageView = findViewById(R.id.pcBuildStage)
+        showcasePinOverlay = findViewById(R.id.showcasePinOverlay)
+        fullShowcaseBottom = findViewById(R.id.layoutFullShowcaseBottom)
+        buildHudLayout = findViewById(R.id.buildHudLayout)
         retryStageButton = findViewById(R.id.btnRetryBuildStage)
         loadingBadge = findViewById(R.id.layout3dLoadingBadge)
         loadingProgress = findViewById(R.id.progressBuild3dLoading)
@@ -174,6 +182,7 @@ class BuildPcActivity : AppCompatActivity() {
         stageView.setGhostSlots(requiredGhostSlots)
         stageView.setReduceMotion()
         stageView.onPartTapped = ::onStagePartTapped
+        stageView.onShowcasePinsUpdated = ::updateShowcasePins
         productSelector.setOnClickListener {
             val slot = stages.getOrNull(currentStage)?.slot
             if (slot == "ram" || slot == "ssd") unit1Spinner.performClick()
@@ -215,6 +224,23 @@ class BuildPcActivity : AppCompatActivity() {
         editPiecesButton.apply {
             pressScale()
             setOnClickListener { editBuild() }
+        }
+        findViewById<View>(R.id.btnToggleShowcaseLabels).apply {
+            pressScale()
+            setOnClickListener {
+                val button = it as MaterialButton
+                val currentlyVisible = showcasePinOverlay.visibility == View.VISIBLE
+                showcasePinOverlay.visibility = if (currentlyVisible) View.GONE else View.VISIBLE
+                button.text = if (currentlyVisible) "Mostrar etiquetas" else "Ocultar etiquetas"
+            }
+        }
+        findViewById<View>(R.id.btnExitFullShowcase).apply {
+            pressScale()
+            setOnClickListener { editBuild() }
+        }
+        findViewById<View>(R.id.btnFullShowcaseOrder).apply {
+            pressScale()
+            setOnClickListener { showOrderSummary() }
         }
         showAllOptionsButton.setOnClickListener {
             showAllOptions = true
@@ -290,7 +316,9 @@ class BuildPcActivity : AppCompatActivity() {
     }
 
     private fun toggleControlsPanel() {
+        if (buildComplete) return
         controlsHidden = !controlsHidden
+        stageView.setHudHidden(controlsHidden)
         controlsScroll.animate().cancel()
         if (!animationsEnabled()) {
             controlsScroll.visibility = if (controlsHidden) View.GONE else View.VISIBLE
@@ -657,6 +685,39 @@ class BuildPcActivity : AppCompatActivity() {
         renderStage()
     }
 
+    private fun updateShowcasePins(pinsJson: String) {
+        val pins = JSONArray(pinsJson)
+        val fallbackBySlot = mapOf(
+            "case" to R.drawable.clay_gabinete,
+            "placa" to R.drawable.clay_placa,
+            "cpu" to R.drawable.clay_cpu,
+            "ram" to R.drawable.clay_ram,
+            "gpu" to R.drawable.clay_gpu,
+            "ssd" to R.drawable.clay_ssd,
+            "cooler" to R.drawable.clay_cooler_stock,
+            "psu" to R.drawable.clay_gabinete
+        )
+        val showcasePins = mutableListOf<ShowcasePin>()
+        for (index in 0 until pins.length()) {
+            val pin = pins.optJSONObject(index) ?: continue
+            val slot = pin.optString("slot")
+            val product = if (slot == "ssd") {
+                multiSelections["ssd"]?.firstOrNull() ?: selectedProducts["ssd"]
+            } else {
+                selectedProducts[slot]
+            }
+            showcasePins += ShowcasePin(
+                slot = slot,
+                label = product?.nombre ?: pin.optString("label"),
+                x = pin.optDouble("x", 0.5).toFloat(),
+                y = pin.optDouble("y", 0.5).toFloat(),
+                imageUrl = product?.imagen,
+                fallbackRes = fallbackBySlot[slot] ?: R.drawable.clay_gabinete
+            )
+        }
+        showcasePinOverlay.setShowcasePins(showcasePins)
+    }
+
     private fun finalizeBuild() {
         if (selectedProducts.isEmpty()) {
             hintText.text = "Selecciona al menos un componente del catálogo."
@@ -664,17 +725,27 @@ class BuildPcActivity : AppCompatActivity() {
         }
         buildComplete = true
         stageView.setBuildCompleteMode(true)
+        stageView.setFullShowcaseMode(true)
+        stageView.setHudHidden(true)
+        buildHudLayout.visibility = View.GONE
+        showcasePinOverlay.visibility = View.VISIBLE
+        fullShowcaseBottom.visibility = View.VISIBLE
         caseSelector.visibility = View.GONE
         selectionControls.visibility = View.GONE
         finalizeButton.visibility = View.GONE
-        editPiecesButton.visibility = View.VISIBLE
-        findViewById<View>(R.id.btnCreateOrder).visibility = View.VISIBLE
+        editPiecesButton.visibility = View.GONE
+        findViewById<View>(R.id.btnCreateOrder).visibility = View.GONE
     }
 
     private fun editBuild() {
         buildComplete = false
         stageView.setBuildCompleteMode(false)
+        stageView.setFullShowcaseMode(false)
+        stageView.setHudHidden(false)
         stageView.focusComponent(stages[currentStage].slot)
+        buildHudLayout.visibility = View.VISIBLE
+        showcasePinOverlay.visibility = View.GONE
+        fullShowcaseBottom.visibility = View.GONE
         caseSelector.visibility = View.GONE
         selectionControls.visibility = View.VISIBLE
         controlsScroll.visibility = View.VISIBLE
@@ -1122,8 +1193,9 @@ class BuildPcActivity : AppCompatActivity() {
         object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, labels) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
                 (super.getView(position, convertView, parent) as TextView).apply {
-                    setTextColor(Color.WHITE)
-                    textSize = 12f
+                    setTextColor(getColor(R.color.hud_text_primary))
+                    textSize = 13f
+                    setPadding(12.dp.toInt(), 8.dp.toInt(), 12.dp.toInt(), 8.dp.toInt())
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                 }
@@ -1136,6 +1208,7 @@ class BuildPcActivity : AppCompatActivity() {
                 setTextColor(getColor(R.color.hud_text_primary))
                 setBackgroundColor(getColor(R.color.hud_dropdown_surface))
                 textSize = 13f
+                setPadding(12.dp.toInt(), 12.dp.toInt(), 12.dp.toInt(), 12.dp.toInt())
                 maxLines = 2
             }
         }.apply {

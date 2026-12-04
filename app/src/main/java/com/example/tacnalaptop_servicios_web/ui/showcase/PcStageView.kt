@@ -77,6 +77,9 @@ class PcStageView @JvmOverloads constructor(
     var onFatalError: ((String) -> Unit)? = null
     var onLoadingStateChanged: ((Boolean) -> Unit)? = null
     var onDiagnostic: ((String) -> Unit)? = null
+    var onShowcasePinsUpdated: ((String) -> Unit)? = null
+    private var fullShowcaseMode = false
+    private var hudHidden = false
 
     init {
         setBackgroundResource(R.drawable.bg_hardware_stage_container)
@@ -194,6 +197,16 @@ class PcStageView @JvmOverloads constructor(
     fun setBuildCompleteMode(enabled: Boolean) {
         buildCompleteMode = enabled
         enqueue("window.TacnaStage?.setBuildCompleteMode($enabled)")
+    }
+
+    fun setFullShowcaseMode(enabled: Boolean) {
+        fullShowcaseMode = enabled
+        enqueue("window.TacnaStage?.setFullShowcaseMode($enabled)")
+    }
+
+    fun setHudHidden(enabled: Boolean) {
+        hudHidden = enabled
+        enqueue("window.TacnaStage?.setHudHidden($enabled)")
     }
 
     fun setGhostSlots(slots: List<String>) {
@@ -518,6 +531,11 @@ class PcStageView @JvmOverloads constructor(
                 "partTapped" -> event.optString("slot")
                     .takeIf { it.isNotBlank() }
                     ?.let { onPartTapped?.invoke(it) }
+                "showcasePinsUpdated" -> {
+                    if (fullShowcaseMode) {
+                        onShowcasePinsUpdated?.invoke(event.optJSONArray("pins")?.toString() ?: "[]")
+                    }
+                }
                 "fatal" -> fail(event.optString("message").ifBlank { "Error del visor 3D." })
                 "partFallback" -> {
                     val message = "slot=${event.optString("slot")} " +

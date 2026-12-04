@@ -12,6 +12,66 @@
         android:layout_height="match_parent"
         android:importantForAccessibility="no" />
 
+    <com.example.tacnalaptop_servicios_web.ui.showcase.CalloutPinView
+        android:id="@+id/showcasePinOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/layoutFullShowcaseBottom"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="12dp"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnToggleShowcaseLabels"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:text="Ocultar etiquetas"
+            android:textAllCaps="false"
+            android:textColor="@color/hud_text_primary"
+            app:backgroundTint="@color/hud_control_fill"
+            app:cornerRadius="12dp"
+            app:strokeColor="@color/hud_control_stroke"
+            app:strokeWidth="1dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnExitFullShowcase"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:text="Atrás"
+            android:textAllCaps="false"
+            android:textColor="@color/hud_text_primary"
+            app:backgroundTint="@color/hud_control_fill"
+            app:cornerRadius="12dp"
+            app:strokeColor="@color/hud_control_stroke"
+            app:strokeWidth="1dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnFullShowcaseOrder"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:text="Realizar pedido"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            app:backgroundTint="@color/admin_emerald"
+            app:cornerRadius="12dp" />
+    </LinearLayout>
+
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnRetryBuildStage"
         android:layout_width="wrap_content"
@@ -194,8 +254,8 @@
                                 android:layout_weight="1"
                                 android:maxLines="1"
                                 android:ellipsize="end"
-                                android:textColor="@color/white"
-                                android:textSize="14sp"
+                                android:textColor="@color/hud_text_primary"
+                                android:textSize="15sp"
                                 android:textStyle="bold" />
 
                             <com.google.android.material.button.MaterialButton

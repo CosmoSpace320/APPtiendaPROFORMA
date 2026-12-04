@@ -52,3 +52,35 @@ Coordenadas en metros, tras aplicar escala, rotación, offset y ancla. El valida
 
 - La inspección visual final de los offsets requiere abrir el visor en un dispositivo o navegador WebView; las pruebas automatizadas comprueban sintaxis y límites, no perspectiva/colisiones entre mallas distintas.
 - No se modificaron los modelos GLB ni los contratos del flujo de compra.
+
+## Ajustes adicionales de Ejecucion231
+
+### RAM y almacenamiento
+
+- Los offsets de RAM `ram.glb` y `ram_rgb.glb` bajaron a `Y = -0.015 m` en `default`, `negro` y `gamer_vidrio_v2`, acercando los contactos dorados a los zócalos DIMM.
+- `gamer_vidrio` conserva el desplazamiento lateral y vertical definido para los DIMM reales de `placa.glb`.
+- `slot_ssd_2` de `gamer_vidrio` quedó en `[-0.050, 0.220, -0.095]`. Los dos índices SATA/NVMe continúan separados en `setStorageVariants()` y no dependen del orden de selección.
+- Para `ssd.glb`, el visor inspecciona nodos con nombres de cubierta/disipador y los oculta cuando existen mallas separadas. En el GLB actual el nodo geométrico se llama `ssd` y no contiene submallas independientes de una cápsula.
+
+### Cámara y HUD táctil
+
+- El foco de refrigeración líquida usa una posición elevada y un margen de 1.55 para mostrar bomba, radiador y ventiladores.
+- El 2.º NVMe usa una cámara más baja y lateral para evitar que la GPU lo tape.
+- Cuando el HUD inferior está oculto, `PcStageView` informa a `stage.js` el estado y el raycast ignora el primer toque usado para restaurar controles.
+
+### Modo Visualización Completa
+
+- `Finalizar armado` entra en `setFullShowcaseMode(true)` sin abrir el resumen de pedido.
+- La iluminación completa restaura el brillo y desactiva la atenuación de piezas.
+- `CalloutPinView` recibe proyecciones normalizadas desde `stage.js`, dibuja puntos blancos, líneas guía y tarjetas compactas con foto/fallback.
+- Los controles exclusivos permiten ocultar etiquetas, volver a edición y abrir el resumen/pedido.
+
+### Archivos modificados
+
+- [anchors.json](../app/src/main/assets/3d/parts/anchors.json)
+- [parts_manifest.json](../app/src/main/assets/3d/parts_manifest.json)
+- [stage.js](../app/src/main/assets/3d/stage/stage.js)
+- [BuildPcActivity.kt](../app/src/main/java/com/example/tacnalaptop_servicios_web/BuildPcActivity.kt)
+- [PcStageView.kt](../app/src/main/java/com/example/tacnalaptop_servicios_web/ui/showcase/PcStageView.kt)
+- [CalloutPinView.kt](../app/src/main/java/com/example/tacnalaptop_servicios_web/ui/showcase/CalloutPinView.kt)
+- [activity_build_pc.xml](../app/src/main/res/layout/activity_build_pc.xml)
