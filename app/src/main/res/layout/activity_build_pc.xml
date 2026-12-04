@@ -110,14 +110,24 @@
                     app:backgroundTint="@android:color/transparent"
                     app:cornerRadius="24dp" />
 
+                <TextView
+                    android:id="@+id/tvBuildHudTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:text="Armado 3D · Paso 1 de 8"
+                    android:textColor="@color/hud_text_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
                 <Spinner
                     android:id="@+id/spBuildQuickCase"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
-                    android:contentDescription="Selector rápido de gabinete"
-                    android:dropDownWidth="match_parent"
-                    android:spinnerMode="dropdown" />
+                    android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/tvBuildPcTotal"
@@ -127,8 +137,8 @@
                     android:gravity="end|center_vertical"
                     android:minWidth="84dp"
                     android:text="S/ 0.00"
-                    android:textColor="@color/white"
-                    android:textSize="14sp"
+                    android:textColor="@color/hud_text_primary"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -196,10 +206,12 @@
                                 android:minWidth="48dp"
                                 android:padding="0dp"
                                 android:text="‹"
-                                android:textColor="@color/text_primary"
+                                android:textColor="@color/hud_text_primary"
                                 android:textSize="22sp"
-                                app:backgroundTint="@android:color/transparent"
-                                app:cornerRadius="12dp" />
+                                app:backgroundTint="@color/hud_control_fill"
+                                app:cornerRadius="12dp"
+                                app:strokeColor="@color/hud_control_stroke"
+                                app:strokeWidth="1dp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnBuildPcNext"
@@ -209,22 +221,31 @@
                                 android:minWidth="48dp"
                                 android:padding="0dp"
                                 android:text="›"
-                                android:textColor="@color/text_primary"
+                                android:textColor="@color/hud_text_primary"
                                 android:textSize="22sp"
-                                app:backgroundTint="@android:color/transparent"
-                                app:cornerRadius="12dp" />
+                                app:backgroundTint="@color/hud_control_fill"
+                                app:cornerRadius="12dp"
+                                app:strokeColor="@color/hud_control_stroke"
+                                app:strokeWidth="1dp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnBuildPcSkip"
-                                android:layout_width="72dp"
+                                android:layout_width="wrap_content"
                                 android:layout_height="48dp"
                                 android:layout_marginStart="2dp"
+                                android:minWidth="68dp"
+                                android:paddingStart="10dp"
+                                android:paddingEnd="10dp"
+                                android:maxLines="1"
+                                android:singleLine="true"
                                 android:text="Omitir"
                                 android:textAllCaps="false"
-                                android:textColor="@color/text_secondary"
+                                android:textColor="@color/hud_text_secondary"
                                 android:textSize="11sp"
                                 app:backgroundTint="@android:color/transparent"
-                                app:cornerRadius="12dp" />
+                                app:cornerRadius="12dp"
+                                app:strokeColor="@color/hud_control_stroke"
+                                app:strokeWidth="1dp" />
                         </LinearLayout>
 
                         <TextView
@@ -234,52 +255,113 @@
                             android:layout_marginTop="1dp"
                             android:maxLines="2"
                             android:ellipsize="end"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="11sp" />
+                            android:textColor="@color/hud_text_secondary"
+                            android:textSize="12sp" />
 
-                        <Spinner
-                            android:id="@+id/spBuildProduct"
+                        <FrameLayout
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
-                            android:contentDescription="Seleccionar componente"
-                            android:spinnerMode="dropdown"
-                            android:visibility="gone" />
+                            android:layout_marginTop="4dp">
 
-                        <Spinner
-                            android:id="@+id/spBuildUnit1"
-                            android:layout_width="match_parent"
-                            android:layout_height="48dp"
-                            android:contentDescription="Seleccionar primera unidad"
-                            android:spinnerMode="dropdown"
-                            android:visibility="gone" />
+                            <Spinner
+                                android:id="@+id/spBuildProduct"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:alpha="0"
+                                android:contentDescription="Seleccionar componente"
+                                android:importantForAccessibility="no"
+                                android:spinnerMode="dropdown" />
 
-                        <Spinner
-                            android:id="@+id/spBuildUnit2"
-                            android:layout_width="match_parent"
-                            android:layout_height="48dp"
-                            android:contentDescription="Seleccionar segunda unidad opcional"
-                            android:spinnerMode="dropdown"
-                            android:visibility="gone" />
+                            <Spinner
+                                android:id="@+id/spBuildUnit1"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:alpha="0"
+                                android:contentDescription="Seleccionar primera unidad"
+                                android:importantForAccessibility="no"
+                                android:spinnerMode="dropdown" />
+
+                            <Spinner
+                                android:id="@+id/spBuildUnit2"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:alpha="0"
+                                android:contentDescription="Seleccionar segunda unidad opcional"
+                                android:importantForAccessibility="no"
+                                android:spinnerMode="dropdown" />
+
+                            <com.google.android.material.card.MaterialCardView
+                                android:id="@+id/buildProductSelector"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:clickable="true"
+                                android:contentDescription="Seleccionar componente"
+                                android:focusable="true"
+                                app:cardBackgroundColor="@color/hud_selector_fill"
+                                app:cardCornerRadius="12dp"
+                                app:cardElevation="0dp"
+                                app:strokeColor="@color/hud_selector_stroke"
+                                app:strokeWidth="1dp">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp">
+
+                                    <TextView
+                                        android:id="@+id/tvBuildProductChooser"
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:ellipsize="end"
+                                        android:maxLines="2"
+                                        android:text="Seleccionar componente"
+                                        android:textColor="@color/hud_text_primary"
+                                        android:textSize="13sp" />
+
+                                    <TextView
+                                        android:layout_width="32dp"
+                                        android:layout_height="match_parent"
+                                        android:contentDescription="Abrir opciones"
+                                        android:gravity="center"
+                                        android:text="▾"
+                                        android:textColor="@color/hud_accent_cyan"
+                                        android:textSize="20sp" />
+                                </LinearLayout>
+                            </com.google.android.material.card.MaterialCardView>
+                        </FrameLayout>
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnShowAllBuildOptions"
                             android:layout_width="match_parent"
-                            android:layout_height="40dp"
+                            android:layout_height="48dp"
                             android:text="Ver todos los productos"
                             android:textAllCaps="false"
+                            android:textColor="@color/hud_text_primary"
                             android:visibility="gone"
-                            app:backgroundTint="@android:color/transparent"
-                            app:cornerRadius="12dp" />
+                            app:backgroundTint="@color/hud_control_fill"
+                            app:cornerRadius="12dp"
+                            app:strokeColor="@color/hud_control_stroke"
+                            app:strokeWidth="1dp" />
 
                         <TextView
                             android:id="@+id/tvBuildSelectionSummary"
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            android:layout_height="48dp"
                             android:layout_marginTop="2dp"
+                            android:contentDescription="Seleccionar segunda unidad opcional"
+                            android:gravity="center_vertical"
                             android:maxLines="2"
                             android:ellipsize="end"
-                            android:textColor="@color/white"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:textColor="@color/hud_text_secondary"
                             android:textSize="11sp"
+                            android:clickable="true"
+                            android:focusable="true"
                             android:visibility="gone" />
 
                         <LinearLayout
@@ -304,7 +386,9 @@
                             android:layout_height="48dp"
                             android:text="Finalizar armado"
                             android:textAllCaps="false"
+                            android:textColor="@color/white"
                             android:textSize="13sp"
+                            android:textStyle="bold"
                             app:backgroundTint="@color/admin_emerald"
                             app:cornerRadius="14dp" />
 
@@ -330,7 +414,9 @@
                             android:layout_weight="1"
                             android:text="Generar Proforma"
                             android:textAllCaps="false"
+                            android:textColor="@color/white"
                             android:textSize="11sp"
+                            android:textStyle="bold"
                             android:visibility="gone"
                             app:backgroundTint="@color/admin_emerald"
                             app:cornerRadius="14dp" />

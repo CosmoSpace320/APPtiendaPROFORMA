@@ -16,6 +16,7 @@ const gltfCache = new Map();
 const activeAnimations = new Set();
 const slotRevisions = Object.create(null);
 const ghostRevisions = new Map();
+const recentFocusObjectBySlot = new Map();
 const ghostSlots = new Set();
 const pendingPartSlots = new Set();
 const pendingPartRequests = new Map();
@@ -61,6 +62,7 @@ let finalShowcase = false;
 let cameraTransition = null;
 let loadingStateNotified = false;
 let lastFocusedSlot = 'general';
+let lastStorageAnchorName = null;
 const cinematicStage = {
   focusSlot: null,
   buildComplete: false,
@@ -68,6 +70,8 @@ const cinematicStage = {
   fans: [],
   focusTarget: new THREE.Vector3(0, 0.22, -0.02),
   lightPositionTarget: new THREE.Vector3(0.18, 0.42, 0.28),
+  focusRadius: 0.04,
+  spotAngleTarget: Math.PI / 4.2,
   keyLight: null,
   fillLight: null,
   rimLight: null,
@@ -209,7 +213,7 @@ function updateCinematicStage(delta) {
   for (const state of cinematicStage.materials) {
     if (!state.root.parent && state.root !== caseRoot) continue;
     const active = focused && state.slot === cinematicStage.focusSlot;
-    const target = focused && !active ? 0.15 : 1;
+    const target = focused && !active ? 0.22 : 1;
     state.factor += (target - state.factor) * blend;
     if (Math.abs(target - state.factor) > 0.002) changing = true;
     if (state.material.color && state.baseColor) {
@@ -231,7 +235,7 @@ function updateCinematicStage(delta) {
   const keyTarget = cinematicStage.buildComplete ? 2.0 : focused ? 0.95 : 1.45;
   const fillTarget = cinematicStage.buildComplete ? 1.15 : focused ? 0.35 : 0.72;
   const rimTarget = cinematicStage.buildComplete ? 1.5 : focused ? 2.2 : 0.85;
-  const spotTarget = focused ? 4.2 : cinematicStage.buildComplete ? 1.15 : 0.15;
+  const spotTarget = focused ? 5.5 : cinematicStage.buildComplete ? 1.15 : 0.15;
   const keyLight = cinematicStage.keyLight;
   const fillLight = cinematicStage.fillLight;
   const rimLight = cinematicStage.rimLight;
@@ -251,8 +255,18 @@ function updateCinematicStage(delta) {
   if (spotLight) {
     spotLight.intensity += (spotTarget - spotLight.intensity) * blend;
     if (Math.abs(spotTarget - spotLight.intensity) > 0.01) changing = true;
+    spotLight.angle += (cinematicStage.spotAngleTarget - spotLight.angle) * blend;
+    if (Math.abs(cinematicStage.spotAngleTarget - spotLight.angle) > 0.002) changing = true;
   }
   if (cinematicStage.spotLight) {
+    if (
+      cinematicStage.spotLight.position.distanceToSquared(
+        cinematicStage.lightPositionTarget
+      ) > 0.000001 ||
+      cinematicStage.spotLight.target.position.distanceToSquared(
+        cinematicStage.focusTarget
+      ) > 0.000001
+    ) changing = true;
     cinematicStage.spotLight.position.lerp(cinematicStage.lightPositionTarget, blend);
     cinematicStage.spotLight.target.position.lerp(cinematicStage.focusTarget, blend);
   }
@@ -357,7 +371,7 @@ function addEnvironment() {
   cinematicStage.rimLight = new THREE.PointLight(0x24ffd0, 0.85, 1.6, 2);
   cinematicStage.rimLight.position.set(-0.45, 0.42, -0.22);
   scene.add(cinematicStage.rimLight);
-  cinematicStage.spotLight = new THREE.SpotLight(0xff3f72, 0.15, 1.5, Math.PI / 4.2, 0.88, 2);
+  cinematicStage.spotLight = new THREE.SpotLight(0xfff8ee, 0.15, 2.2, Math.PI / 4.2, 0.65, 1.4);
   cinematicStage.spotLight.position.copy(cinematicStage.lightPositionTarget);
   cinematicStage.spotLight.castShadow = false;
   cinematicStage.spotLight.target.position.copy(cinematicStage.focusTarget);
@@ -626,6 +640,7 @@ async function showGhost(slot) {
     });
     ghostEdges.forEach(({ node, edges }) => node.add(edges));
     caseRoot.add(ghost);
+    if (lastFocusedSlot === slot) focus(slot);
     requestRender();
   } catch (error) {
     if (ghostSlots.has(slot) && ghostRevisions.get(slot) === revision) {
@@ -996,6 +1011,7 @@ function removeInstalledParts(slot) {
 function clearSlot(slot, keepGhost = false, keepInstalled = false) {
   const revision = (slotRevisions[slot] || 0) + 1;
   slotRevisions[slot] = revision;
+  recentFocusObjectBySlot.delete(slot);
   if (!keepGhost) {
     ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
     removeGhost(slot);
@@ -1065,7 +1081,9 @@ async function setPart(slot, variant) {
     variant != null &&
     installed?.userData.requestedVariant === String(variant)
   ) {
+    recentFocusObjectBySlot.set(slot, installed.name);
     if (selectedSlot === slot) addOutline(installed);
+    if (lastFocusedSlot === slot) focus(slot);
     return;
   }
 
@@ -1111,8 +1129,10 @@ async function setPart(slot, variant) {
   configureSolidPart(part, slot);
   removeInstalledParts(slot);
   mountPart(part, slot, loaded.path, revision);
+  recentFocusObjectBySlot.set(slot, part.name);
   finishPendingPartRequest(slot, request, revision);
   if (selectedSlot === slot) addOutline(part);
+  if (lastFocusedSlot === slot) focus(slot);
   if (slot === 'cables') updateCableVisibility(part);
   else syncCables();
 }
@@ -1195,10 +1215,13 @@ async function setRamVariants(variants) {
     if (entry.variant === 'rgb') configureRgbRam(module);
     configureSolidPart(module, 'ram');
     mountPart(module, 'ram', entry.path, revision);
+    recentFocusObjectBySlot.set('ram', module.name);
     mountedCount += 1;
   });
   if (mountedCount === 0) {
     addRequiredGhost('ram');
+  } else if (lastFocusedSlot === 'ram') {
+    focus('ram');
   }
 }
 
@@ -1217,6 +1240,16 @@ async function setStorageVariants(variants) {
     .slice(0, 2);
   const revision = clearSlot('ssd', selected.length > 0);
   slotRevisions.ssd_sata = revision;
+  const mountIndices = new Map();
+  lastStorageAnchorName = null;
+  selected.forEach((variant) => {
+    if (variant === 'hdd') return;
+    const mountSlot = variant === 'sata' || variant === 'ssd_sata' ? 'ssd_sata' : 'ssd';
+    const anchorIndex = mountIndices.get(mountSlot) || 0;
+    mountIndices.set(mountSlot, anchorIndex + 1);
+    const definition = manifest?.slots?.[mountSlot];
+    lastStorageAnchorName = definition?.anchors?.[anchorIndex] || definition?.anchor || null;
+  });
   if (selected.length === 0) {
     pendingPartRequests.delete('ssd');
     removePendingPartSlot('ssd');
@@ -1239,7 +1272,7 @@ async function setStorageVariants(variants) {
         return null;
       }
       const isSata = variant === 'sata' || variant === 'ssd_sata';
-      const mountSlot = 'ssd';
+      const mountSlot = isSata ? 'ssd_sata' : 'ssd';
       const entry = await loadSlotTemplate(mountSlot, variant, revision);
       return entry ? { ...entry, mountSlot, isSata } : null;
     })
@@ -1247,17 +1280,13 @@ async function setStorageVariants(variants) {
   if (revision !== slotRevisions.ssd) return;
   removePendingPartSlot('ssd');
   if (pendingPartRequests.get('ssd') === request) pendingPartRequests.delete('ssd');
-  const mountIndices = new Map();
+  mountIndices.clear();
   let mountedCount = 0;
   loaded.forEach((entry, index) => {
     if (!entry || revision !== slotRevisions.ssd) return;
     const anchorIndex = mountIndices.get(entry.mountSlot) || 0;
     mountIndices.set(entry.mountSlot, anchorIndex + 1);
-    const sataAnchor = entry.isSata
-      ? ['slot_ssd_sata', 'slot_ssd_sata_2'][anchorIndex]
-      : null;
-    const position = (sataAnchor && namedAnchorPosition(sataAnchor)) ||
-      slotPosition(entry.mountSlot, anchorIndex);
+    const position = slotPosition(entry.mountSlot, anchorIndex);
     if (!position) {
       emitPartError('ssd', entry.path, 'No se encontró el ancla para ssd.');
       return;
@@ -1274,6 +1303,7 @@ async function setStorageVariants(variants) {
     placePart(drive, entry.mountSlot, entry.variant, position);
     configureSolidPart(drive, 'ssd');
     mountPart(drive, 'ssd', entry.path, revision);
+    recentFocusObjectBySlot.set('ssd', drive.name);
     mountedCount += 1;
   });
   if (mountedCount === 0) {
@@ -1285,6 +1315,7 @@ async function setStorageVariants(variants) {
       addRequiredGhost('ssd');
     }
   }
+  if (mountedCount > 0 && lastFocusedSlot === 'ssd') focus('ssd');
   syncCables();
 }
 
@@ -1306,28 +1337,84 @@ function highlight(slot, color = 0x2ed18b) {
 function focus(preset = 'general') {
   lastFocusedSlot = preset || 'general';
   cinematicStage.focusSlot = preset === 'general' ? null : normalizeSlot(preset);
-  const position = cinematicStage.focusSlot ? slotPosition(cinematicStage.focusSlot, 0) : null;
-  if (position && caseRoot) {
-    caseRoot.localToWorld(position);
-    cinematicStage.focusTarget.copy(position);
-  } else {
-    const target = manifest?.camara_presets?.[preset]?.target ||
-      manifest?.camara_presets?.general?.target || [0, 0.22, -0.02];
-    cinematicStage.focusTarget.set(target[0], target[1], target[2]);
-  }
-  cinematicStage.lightPositionTarget.set(
-    cinematicStage.focusTarget.x + 0.18,
-    cinematicStage.focusTarget.y + 0.22,
-    cinematicStage.focusTarget.z + 0.34
-  );
   const value = manifest?.camara_presets?.[preset] || manifest?.camara_presets?.general;
   if (!value) return;
+  const fallbackTarget = new THREE.Vector3(...value.target);
+  const focusObjects = [];
+  const slot = cinematicStage.focusSlot;
+  if (slot && caseRoot) {
+    const recentName = recentFocusObjectBySlot.get(slot);
+    const recentObject = recentName ? caseRoot.getObjectByName(recentName) : null;
+    if (slot === 'ram') {
+      caseRoot.children.forEach((child) => {
+        if (child.userData.slot === 'ram' && child.name.startsWith('part_ram_')) {
+          focusObjects.push(child);
+        }
+      });
+    } else if (recentObject?.userData.slot === slot) {
+      focusObjects.push(recentObject);
+    } else {
+      caseRoot.children.forEach((child) => {
+        if (child.userData.slot === slot && child.userData.path) focusObjects.push(child);
+      });
+    }
+    if (focusObjects.length === 0) {
+      const ghost = caseRoot.getObjectByName(`ghost_${slot}`);
+      if (ghost) focusObjects.push(ghost);
+    }
+  }
+
+  const bounds = new THREE.Box3();
+  let hasBounds = false;
+  focusObjects.forEach((object) => {
+    object.updateMatrixWorld(true);
+    bounds.expandByObject(object);
+    hasBounds = true;
+  });
+  let focusTarget = fallbackTarget;
+  let radius = slot ? 0.04 : 0.2;
+  if (hasBounds && !bounds.isEmpty()) {
+    const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+    focusTarget = sphere.center;
+    radius = Math.max(sphere.radius, 0.025);
+  } else if (slot && caseRoot) {
+    const anchorPosition = slot === 'ssd' && lastStorageAnchorName
+      ? namedAnchorPosition(lastStorageAnchorName)
+      : slotPosition(slot, 0);
+    if (anchorPosition) {
+      caseRoot.localToWorld(anchorPosition);
+      focusTarget = anchorPosition;
+    }
+  }
+  cinematicStage.focusTarget.copy(focusTarget);
+  cinematicStage.focusRadius = radius;
+  const presetTarget = new THREE.Vector3(...value.target);
+  const viewDirection = new THREE.Vector3(...value.pos)
+    .sub(presetTarget)
+    .normalize();
+  const lightDistance = Math.max(0.42, radius * 2.8);
+  cinematicStage.lightPositionTarget
+    .copy(focusTarget)
+    .addScaledVector(viewDirection, lightDistance);
+  cinematicStage.lightPositionTarget.y += radius * 0.45;
+  cinematicStage.spotAngleTarget = THREE.MathUtils.clamp(
+    Math.atan2(radius * 1.4, lightDistance),
+    0.18,
+    0.68
+  );
+  if (value.fov && camera.fov !== value.fov) {
+    camera.fov = value.fov;
+    camera.updateProjectionMatrix();
+  }
   if (cameraTransition) activeAnimations.delete(cameraTransition);
   const from = camera.position.clone();
   const fromTarget = cameraTarget.clone();
-  const toTarget = new THREE.Vector3(...value.target);
-  const toFromTarget = new THREE.Vector3(...value.pos).sub(toTarget);
-  const to = toTarget.clone().add(toFromTarget.multiplyScalar(preset === 'general' ? 1.18 : 1.08));
+  const toTarget = focusTarget.clone();
+  const distance = hasBounds
+    ? Math.max(radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.22, 0.3)
+    : new THREE.Vector3(...value.pos).distanceTo(presetTarget) *
+      (preset === 'general' ? 1.18 : 1.08);
+  const to = toTarget.clone().addScaledVector(viewDirection, distance);
   const duration = reduceMotion ? 0 : 280;
   cameraTransition = animate(duration, (progress) => {
     camera.position.lerpVectors(from, to, progress);

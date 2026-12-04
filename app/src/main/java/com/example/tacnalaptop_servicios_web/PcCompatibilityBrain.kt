@@ -61,8 +61,15 @@ object PcCompatibilityBrain {
             listOfNotNull(product.nombre, product.marca, product.modelo, product.descripcion)
                 .joinToString(" ")
         )
+        val isAntryxFxPsu = name.matchesAny(
+            "\\bantryx\\b.*\\bfx\\s*[- ]?\\s*650(?:\\s*w)?\\b",
+            "\\bfx\\s*[- ]?\\s*650\\s*w\\b.*\\bantryx\\b"
+        )
+        if (isAntryxFxPsu) return "psu"
         if (category.isNotBlank()) {
             return when {
+                category.contains("fuente") ||
+                    category == "psu" -> "psu"
                 category.contains("cooler") || category.contains("ventilador") ||
                     category.contains("refrigeracion") || category.contains("enfriamiento") -> "cooler"
                 category.contains("case") || category.contains("gabinete") -> "case"
@@ -77,8 +84,6 @@ object PcCompatibilityBrain {
                     category == "gpu" -> "gpu"
                 category.contains("ssd") || category.contains("almacenamiento") ||
                     category.contains("disco") -> "ssd"
-                category.contains("fuente de poder") || category.contains("fuentes de poder") ||
-                    category == "psu" -> "psu"
                 else -> null
             }
         }
@@ -96,7 +101,7 @@ object PcCompatibilityBrain {
             identity.matchesAny("\\b(?:memoria\\s+ram|ram|ddr[45])\\b") -> "ram"
             identity.matchesAny("\\b(?:ssd|nvme|hdd|disco\\s+duro|disco\\s+solido|almacenamiento)\\b") ->
                 "ssd"
-            identity.matchesAny("\\b(?:fuente\\s+de\\s+poder|psu|power\\s+supply)\\b") -> "psu"
+            name.matchesAny("\\b(?:fuente\\s+de\\s+poder|psu|power\\s+supply)\\b") -> "psu"
             identity.matchesAny(
                 "\\b(?:procesador|cpu|ryzen\\s*[3579]?|core\\s*i[3579]|core\\s+ultra|xeon|threadripper)\\b"
             ) -> "cpu"

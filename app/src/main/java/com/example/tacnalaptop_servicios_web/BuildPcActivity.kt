@@ -72,9 +72,12 @@ class BuildPcActivity : AppCompatActivity() {
     private lateinit var unit1Spinner: Spinner
     private lateinit var unit2Spinner: Spinner
     private lateinit var stepText: TextView
+    private lateinit var hudTitle: TextView
     private lateinit var hintText: TextView
     private lateinit var totalText: TextView
     private lateinit var selectionSummary: TextView
+    private lateinit var productChooser: TextView
+    private lateinit var productSelector: View
     private lateinit var selectionControls: View
     private lateinit var controlsScroll: ScrollView
     private lateinit var finalizeButton: MaterialButton
@@ -133,9 +136,12 @@ class BuildPcActivity : AppCompatActivity() {
         unit1Spinner = findViewById(R.id.spBuildUnit1)
         unit2Spinner = findViewById(R.id.spBuildUnit2)
         stepText = findViewById(R.id.tvBuildPcStep)
+        hudTitle = findViewById(R.id.tvBuildHudTitle)
         hintText = findViewById(R.id.tvBuildPcHint)
         totalText = findViewById(R.id.tvBuildPcTotal)
         selectionSummary = findViewById(R.id.tvBuildSelectionSummary)
+        productChooser = findViewById(R.id.tvBuildProductChooser)
+        productSelector = findViewById(R.id.buildProductSelector)
         selectionControls = findViewById(R.id.buildSelectionControls)
         controlsScroll = findViewById(R.id.buildControlsScroll)
         finalizeButton = findViewById(R.id.btnBuildPcFinalize)
@@ -168,6 +174,14 @@ class BuildPcActivity : AppCompatActivity() {
         stageView.setGhostSlots(requiredGhostSlots)
         stageView.setReduceMotion()
         stageView.onPartTapped = ::onStagePartTapped
+        productSelector.setOnClickListener {
+            val slot = stages.getOrNull(currentStage)?.slot
+            if (slot == "ram" || slot == "ssd") unit1Spinner.performClick()
+            else productSpinner.performClick()
+        }
+        selectionSummary.setOnClickListener {
+            if (unit2Spinner.visibility == View.VISIBLE) unit2Spinner.performClick()
+        }
         retryStageButton.apply {
             pressScale()
             setOnClickListener { retryStage() }
@@ -549,6 +563,8 @@ class BuildPcActivity : AppCompatActivity() {
     private fun renderStage() {
         val step = stages[currentStage]
         stepText.text = step.title
+        hudTitle.text = "Armado 3D · Paso ${currentStage + 1} de ${stages.size}"
+        caseSelector.visibility = View.GONE
         renderQuickCaseSelector()
         val candidates = products.filter { PcCompatibilityBrain.slotForProduct(it) == step.slot }
         val compatible = filterCompatible(step.slot, candidates)
@@ -592,6 +608,7 @@ class BuildPcActivity : AppCompatActivity() {
     }
 
     private fun renderQuickCaseSelector() {
+        caseSelector.visibility = View.GONE
         val selected = selectedProducts["case"]
         val cases = products
             .filter { PcCompatibilityBrain.slotForProduct(it) == "case" }
@@ -658,7 +675,7 @@ class BuildPcActivity : AppCompatActivity() {
         buildComplete = false
         stageView.setBuildCompleteMode(false)
         stageView.focusComponent(stages[currentStage].slot)
-        caseSelector.visibility = View.VISIBLE
+        caseSelector.visibility = View.GONE
         selectionControls.visibility = View.VISIBLE
         controlsScroll.visibility = View.VISIBLE
         finalizeButton.visibility = View.VISIBLE
@@ -857,7 +874,7 @@ class BuildPcActivity : AppCompatActivity() {
                     .containsMatchIn(name) -> "gamer_vidrio_v2"
                 Regex("(?<![a-z0-9])(?:vidrio|templado|tempered|glass|cristal|rgb|argb|gamer|antryx)(?![a-z0-9])")
                     .containsMatchIn(name) -> "gamer_vidrio"
-                else -> "negro"
+                else -> "gamer_vidrio_v2"
             }
         }
         if (slot == "cooler") {
@@ -993,15 +1010,25 @@ class BuildPcActivity : AppCompatActivity() {
         } else {
             listOfNotNull(selectedProducts[slot])
         }
-        val summary = when {
-            productsForSlot.isEmpty() -> ""
-            isMulti -> productsForSlot.mapIndexed { index, product ->
-                "${index + 1}. ${product.nombre} · ${formatPrice(product.precio)}"
-            }.joinToString("  |  ")
-            else -> "${productsForSlot.first().nombre} · ${formatPrice(productsForSlot.first().precio)}"
+        val first = productsForSlot.firstOrNull()
+        productChooser.text = first?.let {
+            "${it.nombre} · ${formatPrice(it.precio)}"
+        } ?: if (slot == "case") "Seleccionar gabinete" else "Seleccionar componente"
+        productSelector.contentDescription = if (slot == "ram" || slot == "ssd") {
+            "Seleccionar primera unidad"
+        } else {
+            "Seleccionar ${stages[currentStage].title.substringAfter("·").trim()}"
         }
-        selectionSummary.text = summary
-        selectionSummary.visibility = if (summary.isBlank()) View.GONE else View.VISIBLE
+        if (isMulti && first != null) {
+            val second = productsForSlot.getOrNull(1)
+            selectionSummary.text = second?.let {
+                "2. ${it.nombre} · ${formatPrice(it.precio)}"
+            } ?: "Agregar segunda unidad (opcional)"
+            selectionSummary.visibility = View.VISIBLE
+        } else {
+            selectionSummary.text = ""
+            selectionSummary.visibility = View.GONE
+        }
     }
 
     private fun bindMultiUnitSpinners(slot: String, matching: List<Product>) {
@@ -1067,6 +1094,7 @@ class BuildPcActivity : AppCompatActivity() {
         spinner.adapter = buildSpinnerAdapter(labels)
         spinner.setSelection(selectedPosition, false)
         var boundPosition = selectedPosition
+        var bindingStep = true
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
 
@@ -1076,13 +1104,17 @@ class BuildPcActivity : AppCompatActivity() {
                 position: Int,
                 id: Long
             ) {
-                if (generation != selectionSpinnerGeneration ||
+                if (bindingStep ||
+                    generation != selectionSpinnerGeneration ||
                     stages.getOrNull(currentStage)?.slot != slot ||
                     position == boundPosition
                 ) return
                 boundPosition = position
                 onSelected(choices.getOrNull(position))
             }
+        }
+        spinner.post {
+            if (generation == selectionSpinnerGeneration) bindingStep = false
         }
     }
 
@@ -1101,8 +1133,8 @@ class BuildPcActivity : AppCompatActivity() {
                 convertView: View?,
                 parent: ViewGroup
             ): View = (super.getDropDownView(position, convertView, parent) as TextView).apply {
-                setTextColor(getColor(R.color.text_primary))
-                setBackgroundColor(getColor(R.color.glass_card_elevated))
+                setTextColor(getColor(R.color.hud_text_primary))
+                setBackgroundColor(getColor(R.color.hud_dropdown_surface))
                 textSize = 13f
                 maxLines = 2
             }

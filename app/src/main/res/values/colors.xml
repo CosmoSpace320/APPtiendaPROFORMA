@@ -17,4 +17,12 @@
     <color name="surface">#CCFFFFFF</color>
     <color name="success">#059669</color>
     <color name="glass_border">#80CBD5E1</color>
+    <color name="hud_text_primary">#F8FAFC</color>
+    <color name="hud_text_secondary">#CBD5E1</color>
+    <color name="hud_control_fill">#26FFFFFF</color>
+    <color name="hud_control_stroke">#4DFFFFFF</color>
+    <color name="hud_accent_cyan">#38BDF8</color>
+    <color name="hud_selector_fill">#1AFFFFFF</color>
+    <color name="hud_selector_stroke">#4D38BDF8</color>
+    <color name="hud_dropdown_surface">#161B26</color>
 </resources>
