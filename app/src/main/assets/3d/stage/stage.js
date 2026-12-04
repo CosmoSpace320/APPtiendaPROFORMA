@@ -6,6 +6,7 @@ const canvas = document.getElementById('canvas');
 const params = new URLSearchParams(location.search);
 const assetRoot = new URL('../', location.href).href;
 let reduceMotion = params.get('reduceMotion') === '1';
+const diagnosticsEnabled = params.get('diagnostics') === '1';
 const mode = params.get('mode') || 'single';
 const singleModel = params.get('model');
 const rotationSpeed = Number(params.get('rotationSpeed') || '0') * Math.PI / 180;
@@ -19,6 +20,7 @@ const ghostRevisions = new Map();
 const ghostSlots = new Set();
 const pendingPartSlots = new Set();
 const pendingPartRequests = new Map();
+let commandChain = Promise.resolve();
 const requiredGhostSlots = new Set(['placa', 'cpu', 'ram', 'ssd', 'psu']);
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -64,6 +66,27 @@ function emit(type, payload = {}) {
   bridge.onEvent(JSON.stringify({ type, ...payload }));
 }
 
+if (diagnosticsEnabled) {
+  window.addEventListener('error', (event) => {
+    emit('jsError', {
+      message: event.message || event.error?.message || 'Error de JavaScript no especificado.',
+      source: event.filename || '',
+      line: Number(event.lineno) || 0
+    });
+  });
+
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason;
+    const stackLocation = String(reason?.stack || '')
+      .match(/((?:https?:\/\/|file:\/\/)[^\s)]+):(\d+):\d+/);
+    emit('jsError', {
+      message: reason?.message || String(reason || 'Promesa rechazada sin manejar.'),
+      source: reason?.fileName || stackLocation?.[1] || 'unhandledrejection',
+      line: Number(reason?.lineNumber || stackLocation?.[2]) || 0
+    });
+  });
+}
+
 function reportLoadingState() {
   const isLoading = pendingPartSlots.size > 0;
   if (isLoading === loadingStateNotified) return;
@@ -99,6 +122,14 @@ function emitPartError(slot, path, error) {
     path: path || '',
     msg: error?.message || String(error || 'No se pudo cargar el componente.')
   });
+}
+
+function serial(name, fn) {
+  return (...args) => {
+    commandChain = commandChain.then(() => fn(...args))
+      .catch((error) => emitPartError(name, '', error));
+    return commandChain;
+  };
 }
 
 function loadGltf(path) {
@@ -328,6 +359,7 @@ async function showGhost(slot) {
     ghost.name = `ghost_${slot}`;
     ghost.userData.slot = slot;
     placePart(ghost, slot, 'default', position);
+    const ghostEdges = [];
     ghost.traverse((node) => {
       if (!node.isMesh) return;
       node.userData.slot = slot;
@@ -342,8 +374,13 @@ async function showGhost(slot) {
       }));
       node.material = Array.isArray(node.material) ? materials : materials[0];
       node.userData.ghostMaterial = true;
+      const edgesGeometry = new THREE.EdgesGeometry(node.geometry, 20);
+      if (edgesGeometry.getAttribute('position').count === 0) {
+        edgesGeometry.dispose();
+        return;
+      }
       const edges = new THREE.LineSegments(
-        new THREE.EdgesGeometry(node.geometry, 20),
+        edgesGeometry,
         new THREE.LineBasicMaterial({
           color: 0xf97316,
           transparent: true,
@@ -354,8 +391,9 @@ async function showGhost(slot) {
       edges.name = '__ghost_outline';
       edges.userData.ghostOutline = true;
       edges.renderOrder = 2;
-      node.add(edges);
+      ghostEdges.push({ node, edges });
     });
+    ghostEdges.forEach(({ node, edges }) => node.add(edges));
     caseRoot.add(ghost);
     requestRender();
   } catch (error) {
@@ -410,8 +448,12 @@ function addOutline(root, color = 0x2ed18b) {
   removeOutline();
   if (!root) return;
   selectedSlot = root.userData.slot || null;
+  const meshes = [];
   root.traverse((node) => {
-    if (!node.isMesh) return;
+    if (!node.isMesh || node.name === '__outline') return;
+    meshes.push(node);
+  });
+  meshes.forEach((node) => {
     const shell = new THREE.Mesh(
       node.geometry.clone(),
       new THREE.MeshBasicMaterial({ color, side: THREE.BackSide })
@@ -467,6 +509,7 @@ function placePart(part, slot, variant, position) {
 }
 
 function configureCaseSkeleton(root) {
+  const caseOutlines = [];
   root.traverse((node) => {
     if (!node.isMesh) return;
     node.castShadow = false;
@@ -494,8 +537,9 @@ function configureCaseSkeleton(root) {
     );
     edges.userData.caseOutline = true;
     edges.renderOrder = 1;
-    node.add(edges);
+    caseOutlines.push({ node, edges });
   });
+  caseOutlines.forEach(({ node, edges }) => node.add(edges));
 }
 
 function disposeCaseMaterialCopies(root) {
@@ -776,6 +820,15 @@ async function setPart(slot, variant) {
     return setStorageVariants(variant == null ? [] : [String(variant)]);
   }
 
+  const installed = caseRoot.getObjectByName(`part_${slot}`);
+  if (
+    variant != null &&
+    installed?.userData.requestedVariant === String(variant)
+  ) {
+    if (selectedSlot === slot) addOutline(installed);
+    return;
+  }
+
   const revision = clearSlot(slot, variant != null);
   if (variant == null) {
     pendingPartRequests.delete(slot);
@@ -811,6 +864,7 @@ async function setPart(slot, variant) {
   part.name = `part_${slot}`;
   part.userData.slot = slot;
   part.userData.variant = loaded.variant;
+  part.userData.requestedVariant = String(variant);
   part.userData.path = loaded.path;
   placePart(part, slot, loaded.variant, position);
   if (slot === 'ram' && loaded.variant === 'rgb') configureRgbRam(part);
@@ -908,6 +962,14 @@ async function setRamVariants(variants) {
   }
 }
 
+function namedAnchorPosition(name) {
+  const profile = anchorConfig?.caseProfiles?.[caseRoot?.userData.caseVariant];
+  const position = profile?.[name] || anchorConfig?.[name];
+  return Array.isArray(position) && position.length === 3
+    ? new THREE.Vector3(position[0], position[1], position[2])
+    : null;
+}
+
 async function setStorageVariants(variants) {
   if (!caseRoot) return;
   const selected = (Array.isArray(variants) ? variants : [])
@@ -951,7 +1013,11 @@ async function setStorageVariants(variants) {
     if (!entry || revision !== slotLoadSeq.ssd) return;
     const anchorIndex = mountIndices.get(entry.mountSlot) || 0;
     mountIndices.set(entry.mountSlot, anchorIndex + 1);
-    const position = slotPosition(entry.mountSlot, anchorIndex);
+    const sataAnchor = entry.isSata
+      ? ['slot_ssd_sata', 'slot_ssd_sata_2'][anchorIndex]
+      : null;
+    const position = (sataAnchor && namedAnchorPosition(sataAnchor)) ||
+      slotPosition(entry.mountSlot, anchorIndex);
     if (!position) {
       emitPartError('ssd', entry.path, 'No se encontró el ancla para ssd.');
       return;
@@ -1447,19 +1513,19 @@ function stopModelMixer() {
 }
 
 window.TacnaStage = {
-  setPart,
-  setRamVariants,
+  setPart: serial('setPart', setPart),
+  setRamVariants: serial('setRamVariants', setRamVariants),
   confirmPartMounted,
-  setCase,
-  setStorageVariants,
-  syncState,
-  setGhostSlots,
-  highlight,
+  setCase: serial('setCase', setCase),
+  setStorageVariants: serial('setStorageVariants', setStorageVariants),
+  syncState: serial('syncState', syncState),
+  setGhostSlots: serial('setGhostSlots', setGhostSlots),
+  highlight: serial('highlight', highlight),
   focus,
   focusSlot,
   toggleViewMode,
   startFinalShowcase,
-  clear: clearAssembly,
+  clear: serial('clear', clearAssembly),
   setReduceMotion(value) {
     reduceMotion = Boolean(value);
     if (value) {

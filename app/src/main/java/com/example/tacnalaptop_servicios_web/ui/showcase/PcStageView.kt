@@ -2,7 +2,6 @@ package com.example.tacnalaptop_servicios_web.ui.showcase
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Handler
@@ -13,16 +12,19 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.WebChromeClient
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.webkit.WebViewAssetLoader
+import com.example.tacnalaptop_servicios_web.BuildConfig
 import com.example.tacnalaptop_servicios_web.R
 import com.example.tacnalaptop_servicios_web.ui.motion.Motion
 import com.example.tacnalaptop_servicios_web.ui.motion.animationsEnabled
@@ -67,6 +69,7 @@ class PcStageView @JvmOverloads constructor(
     var onSceneReady: (() -> Unit)? = null
     var onFatalError: ((String) -> Unit)? = null
     var onLoadingStateChanged: ((Boolean) -> Unit)? = null
+    var onDiagnostic: ((String) -> Unit)? = null
 
     init {
         setBackgroundResource(R.drawable.bg_hardware_stage_container)
@@ -278,7 +281,8 @@ class PcStageView @JvmOverloads constructor(
         viewer.isClickable = false
         viewer.visibility = View.VISIBLE
         val reduceMotion = if (context.animationsEnabled()) "0" else "1"
-        viewer.loadUrl("$STAGE_URL?$query&reduceMotion=$reduceMotion")
+        val diagnostics = if (BuildConfig.DEBUG) "&diagnostics=1" else ""
+        viewer.loadUrl("$STAGE_URL?$query&reduceMotion=$reduceMotion$diagnostics")
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -307,6 +311,25 @@ class PcStageView @JvmOverloads constructor(
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             }
             addJavascriptInterface(StageBridge(), BRIDGE_NAME)
+            webChromeClient = if (BuildConfig.DEBUG) {
+                object : WebChromeClient() {
+                    override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                        val severity = when (consoleMessage.messageLevel()) {
+                            ConsoleMessage.MessageLevel.ERROR -> "ERROR"
+                            ConsoleMessage.MessageLevel.WARNING -> "WARN"
+                            else -> "INFO"
+                        }
+                        publishDiagnostic(
+                            "$severity: console ${consoleMessage.messageLevel()} " +
+                                "${consoleMessage.message()} " +
+                                "(${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})"
+                        )
+                        return true
+                    }
+                }
+            } else {
+                null
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(
                     view: WebView,
@@ -410,6 +433,15 @@ class PcStageView @JvmOverloads constructor(
         onLoadingStateChanged?.invoke(isLoading)
     }
 
+    private fun publishDiagnostic(message: String) {
+        if (!BuildConfig.DEBUG) return
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            onDiagnostic?.invoke(message)
+        } else {
+            mainHandler.post { onDiagnostic?.invoke(message) }
+        }
+    }
+
     private fun handleEvent(eventJson: String) {
         mainHandler.post {
             if (released) return@post
@@ -421,31 +453,44 @@ class PcStageView @JvmOverloads constructor(
                     .takeIf { it.isNotBlank() }
                     ?.let { onPartTapped?.invoke(it) }
                 "fatal" -> fail(event.optString("message").ifBlank { "Error del visor 3D." })
-                "partFallback" -> Log.w(
-                    TAG,
-                    "slot=${event.optString("slot")} " +
+                "partFallback" -> {
+                    val message = "slot=${event.optString("slot")} " +
                         "variant=${event.optString("variant")} fallback " +
                         "path=${event.optString("path")}"
-                )
+                    publishDiagnostic("WARN: partFallback $message")
+                    Log.w(TAG, message)
+                }
                 "partMounted" -> {
                     val slot = event.optString("slot")
-                    if ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                    if (BuildConfig.DEBUG) {
+                        val message = "slot=$slot " +
+                            "variant=${event.optString("variant")} " +
+                            "path=${event.optString("path")} " +
+                            "position=${event.optJSONArray("position")} " +
+                            "rotation=${event.optJSONArray("rotation")} " +
+                            "scale=${event.optJSONArray("scale")}"
+                        publishDiagnostic("INFO: partMounted $message")
                         Log.d(
                             TAG,
-                            "slot=$slot " +
-                                "variant=${event.optString("variant")} " +
-                                "path=${event.optString("path")} " +
-                                "position=${event.optJSONArray("position")} " +
-                                "rotation=${event.optJSONArray("rotation")} " +
-                                "scale=${event.optJSONArray("scale")}"
+                            message
                         )
                     }
                 }
-                "partError" -> Log.w(
-                    TAG,
-                    "3D part failed: slot=${event.optString("slot")} " +
+                "partError" -> {
+                    val message = "slot=${event.optString("slot")} " +
                         "path=${event.optString("path")} msg=${event.optString("msg")}"
-                )
+                    publishDiagnostic("ERROR: partError $message")
+                    Log.w(TAG, "3D part failed: $message")
+                }
+                "jsError" -> {
+                    if (BuildConfig.DEBUG) {
+                        val source = event.optString("source").ifBlank { "unknown source" }
+                        val line = event.optInt("line").takeIf { it > 0 }?.let { ":$it" }.orEmpty()
+                        val message = "JavaScript: ${event.optString("message")} ($source$line)"
+                        publishDiagnostic("ERROR: $message")
+                        Log.e(TAG, message)
+                    }
+                }
                 "loadingStateChanged" ->
                     updateLoadingState(event.optBoolean("isLoading"))
             }

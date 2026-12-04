@@ -7,6 +7,9 @@ android {
     compileSdk {
         version = release(37)
     }
+    buildFeatures {
+        buildConfig = true
+    }
 
     defaultConfig {
         applicationId = "com.example.tacnalaptop_servicios_web"

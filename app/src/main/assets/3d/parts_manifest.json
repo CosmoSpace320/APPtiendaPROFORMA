@@ -88,35 +88,35 @@
       "variants": {
         "default": {
           "file": "parts/gpu.glb",
-          "rotation": [1.57079632679, 0, -1.57079632679],
-          "offset": [-0.155, -0.032, 0.052],
+          "rotation": [0, 0, 0],
+          "offset": [-0.155, -0.032, 0],
           "caseProfiles": {
-            "default": { "offset": [-0.155, -0.032, 0.052] },
-            "negro": { "offset": [-0.155, -0.032, 0.052] },
-            "gamer_vidrio": { "offset": [-0.042, -0.025, 0.055], "scale": [1, 0.75, 1] },
-            "gamer_vidrio_v2": { "offset": [-0.155, -0.032, 0.052] }
+            "default": { "offset": [-0.155, -0.032, 0] },
+            "negro": { "offset": [-0.155, -0.032, 0] },
+            "gamer_vidrio": { "offset": [-0.042, -0.025, 0.0025], "scale": [0.75, 1, 1] },
+            "gamer_vidrio_v2": { "offset": [-0.155, -0.032, 0] }
           }
         },
         "3fan": {
           "file": "parts/gpu.glb",
-          "rotation": [1.57079632679, 0, -1.57079632679],
-          "offset": [-0.155, -0.032, 0.052],
+          "rotation": [0, 0, 0],
+          "offset": [-0.155, -0.032, 0],
           "caseProfiles": {
-            "default": { "offset": [-0.155, -0.032, 0.052] },
-            "negro": { "offset": [-0.155, -0.032, 0.052] },
-            "gamer_vidrio": { "offset": [-0.042, -0.025, 0.055], "scale": [1, 0.75, 1] },
-            "gamer_vidrio_v2": { "offset": [-0.155, -0.032, 0.052] }
+            "default": { "offset": [-0.155, -0.032, 0] },
+            "negro": { "offset": [-0.155, -0.032, 0] },
+            "gamer_vidrio": { "offset": [-0.042, -0.025, 0.0025], "scale": [0.75, 1, 1] },
+            "gamer_vidrio_v2": { "offset": [-0.155, -0.032, 0] }
           }
         },
         "2fan": {
           "file": "parts/gpu_compacta.glb",
-          "rotation": [1.57079632679, 0, -1.57079632679],
-          "offset": [-0.192, -0.032, 0.052],
+          "rotation": [0, 0, 0],
+          "offset": [-0.192, -0.032, 0.0045],
           "caseProfiles": {
-            "default": { "offset": [-0.192, -0.032, 0.052] },
-            "negro": { "offset": [-0.192, -0.032, 0.052] },
-            "gamer_vidrio": { "offset": [-0.045, -0.025, 0.055] },
-            "gamer_vidrio_v2": { "offset": [-0.192, -0.032, 0.052] }
+            "default": { "offset": [-0.192, -0.032, 0.0045] },
+            "negro": { "offset": [-0.192, -0.032, 0.0045] },
+            "gamer_vidrio": { "offset": [-0.045, -0.025, 0.0075] },
+            "gamer_vidrio_v2": { "offset": [-0.192, -0.032, 0.0045] }
           }
         }
       }
@@ -129,26 +129,26 @@
         "nvme": "parts/ssd.glb",
         "sata": {
           "file": "parts/ssd_sata.glb",
-          "rotation": [0, 0, 0],
-          "offset": [0.155, -0.035, 0.018],
+          "rotation": [1.5707963268, 1.5707963268, 0],
+          "offset": [0, 0, 0],
           "scale": [1, 1, 1],
           "caseProfiles": {
-            "default": { "offset": [0.155, -0.035, 0.018] },
-            "negro": { "offset": [0.155, -0.035, 0.018] },
-            "gamer_vidrio": { "offset": [0.105, -0.035, 0.028] },
-            "gamer_vidrio_v2": { "offset": [0.155, -0.035, 0.018] }
+            "default": { "offset": [0, 0, 0] },
+            "negro": { "offset": [0, 0, 0] },
+            "gamer_vidrio": { "offset": [0, 0, 0], "rotation": [0, 0, 0] },
+            "gamer_vidrio_v2": { "offset": [0, 0, 0] }
           }
         },
         "ssd_sata": {
           "file": "parts/ssd_sata.glb",
-          "rotation": [0, 0, 0],
-          "offset": [0.155, -0.035, 0.018],
+          "rotation": [1.5707963268, 1.5707963268, 0],
+          "offset": [0, 0, 0],
           "scale": [1, 1, 1],
           "caseProfiles": {
-            "default": { "offset": [0.155, -0.035, 0.018] },
-            "negro": { "offset": [0.155, -0.035, 0.018] },
-            "gamer_vidrio": { "offset": [0.105, -0.035, 0.028] },
-            "gamer_vidrio_v2": { "offset": [0.155, -0.035, 0.018] }
+            "default": { "offset": [0, 0, 0] },
+            "negro": { "offset": [0, 0, 0] },
+            "gamer_vidrio": { "offset": [0, 0, 0], "rotation": [0, 0, 0] },
+            "gamer_vidrio_v2": { "offset": [0, 0, 0] }
           }
         }
       }

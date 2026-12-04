@@ -430,8 +430,10 @@ function validateProfileBounds(manifest) {
     const caseGltf = parseGlb(resolveAsset(caseFile));
     for (const [slot, definition] of Object.entries(manifest.slots || {})) {
       if (!checkedSlots.has(slot)) continue;
-      const anchors = definition.anchors || (definition.anchor ? [definition.anchor] : []);
       for (const [variant, value] of Object.entries(definition.variants || {})) {
+        const anchors = slot === 'ssd' && (variant === 'sata' || variant === 'ssd_sata')
+          ? ['slot_ssd_sata', 'slot_ssd_sata_2']
+          : definition.anchors || (definition.anchor ? [definition.anchor] : []);
         const file = fileFromVariant(value);
         if (!file) continue;
         const model = parseGlb(resolveAsset(file));

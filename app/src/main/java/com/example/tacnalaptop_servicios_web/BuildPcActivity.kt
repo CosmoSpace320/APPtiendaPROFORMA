@@ -1,21 +1,29 @@
 package com.example.tacnalaptop_servicios_web
 
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.pm.ApplicationInfo
-import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Looper
 import android.os.SystemClock
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.WebView
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 import android.util.LruCache
 import android.util.Log
+import androidx.appcompat.widget.SwitchCompat
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
 import com.android.volley.Request
@@ -38,8 +46,12 @@ import com.example.tacnalaptop_servicios_web.ui.showcase.installAmbientGlassBack
 import com.example.tacnalaptop_servicios_web.ui.showcase.loadAnimatedWebp
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.card.MaterialCardView
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class BuildPcActivity : AppCompatActivity() {
     private val requiredGhostSlots = listOf("placa", "cpu", "ram", "ssd", "psu")
@@ -81,6 +93,12 @@ class BuildPcActivity : AppCompatActivity() {
     private var orderRequestInFlight = false
     private var products: List<Product> = emptyList()
     private var stageHintText = ""
+    private var diagnosticPanel: View? = null
+    private var diagnosticScroll: ScrollView? = null
+    private var diagnosticText: TextView? = null
+    private var diagnosticCollapsedText: TextView? = null
+    private var showOnlyErrors = false
+    private var showOnlyPartMounted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,6 +106,9 @@ class BuildPcActivity : AppCompatActivity() {
         if (session.isLoggedIn() && !session.isCustomer()) {
             finish()
             return
+        }
+        if (BuildConfig.DEBUG && savedInstanceState == null) {
+            DiagnosticsLog.setCaseName(null)
         }
         PcCompatibilityBrain.initialize(applicationContext)
         setContentView(R.layout.activity_build_pc)
@@ -125,6 +146,11 @@ class BuildPcActivity : AppCompatActivity() {
         retryStageButton = findViewById(R.id.btnRetryBuildStage)
         loadingBadge = findViewById(R.id.layout3dLoadingBadge)
         loadingProgress = findViewById(R.id.progressBuild3dLoading)
+        if (BuildConfig.DEBUG) {
+            WebView.setWebContentsDebuggingEnabled(true)
+            setupDiagnosticPanel()
+            stageView.onDiagnostic = ::appendDiagnostic
+        }
         stageView.onLoadingStateChanged = ::updateStageLoadingBadge
         stageView.useTransparentBackground()
         stageView.onSceneReady = {
@@ -261,6 +287,231 @@ class BuildPcActivity : AppCompatActivity() {
                     .start()
             }
         }
+    }
+
+    private fun setupDiagnosticPanel() {
+        val frame = findViewById<FrameLayout>(R.id.buildStageFrame)
+        val panel = MaterialCardView(this).apply {
+            setCardBackgroundColor(getColor(R.color.glass_card_elevated))
+            strokeColor = getColor(R.color.glass_border_subtle)
+            strokeWidth = 1.dp.toInt()
+            radius = 14.dp
+            visibility = View.GONE
+        }
+        val collapsedText = TextView(this).apply {
+            textSize = 11f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER_VERTICAL
+            setTextColor(getColor(R.color.text_primary))
+            setPadding(12.dp.toInt(), 0, 12.dp.toInt(), 0)
+        }
+        val collapsedBar = MaterialCardView(this).apply {
+            setCardBackgroundColor(getColor(R.color.glass_card_elevated))
+            strokeColor = getColor(R.color.glass_border_subtle)
+            strokeWidth = 1.dp.toInt()
+            radius = 14.dp
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Expandir panel de diagnóstico 3D"
+            addView(collapsedText)
+            setOnClickListener {
+                visibility = View.GONE
+                panel.visibility = View.VISIBLE
+                renderDiagnosticPanel()
+            }
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(8.dp.toInt(), 6.dp.toInt(), 8.dp.toInt(), 8.dp.toInt())
+        }
+        val header = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+        }
+        header.addView(TextView(this).apply {
+            text = "Diagnóstico 3D"
+            textSize = 13f
+            setTextColor(getColor(R.color.text_primary))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(MaterialButton(this).apply {
+            text = "Copiar todo"
+            isAllCaps = false
+            textSize = 11f
+            minWidth = 0
+            setPadding(4.dp.toInt(), 0, 4.dp.toInt(), 0)
+            layoutParams = LinearLayout.LayoutParams(104.dp.toInt(), 48.dp.toInt())
+            setOnClickListener { copyDiagnostics() }
+        })
+        header.addView(MaterialButton(this).apply {
+            text = "Contraer"
+            contentDescription = "Contraer panel de diagnóstico"
+            isAllCaps = false
+            textSize = 11f
+            minWidth = 0
+            setPadding(4.dp.toInt(), 0, 4.dp.toInt(), 0)
+            layoutParams = LinearLayout.LayoutParams(72.dp.toInt(), 48.dp.toInt()).apply {
+                marginStart = 4.dp.toInt()
+            }
+            setOnClickListener {
+                panel.visibility = View.GONE
+                collapsedBar.visibility = View.VISIBLE
+            }
+        })
+        content.addView(header, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            48.dp.toInt()
+        ))
+
+        val filters = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+        }
+        filters.addView(SwitchCompat(this).apply {
+            text = "Solo errores"
+            textSize = 11f
+            setTextColor(getColor(R.color.text_primary))
+            isChecked = showOnlyErrors
+            setOnCheckedChangeListener { _, checked ->
+                showOnlyErrors = checked
+                renderDiagnosticPanel()
+            }
+        }, LinearLayout.LayoutParams(0, 48.dp.toInt(), 1f))
+        filters.addView(SwitchCompat(this).apply {
+            text = "Solo partMounted"
+            textSize = 11f
+            setTextColor(getColor(R.color.text_primary))
+            isChecked = showOnlyPartMounted
+            setOnCheckedChangeListener { _, checked ->
+                showOnlyPartMounted = checked
+                renderDiagnosticPanel()
+            }
+        }, LinearLayout.LayoutParams(0, 48.dp.toInt(), 1f).apply {
+            marginStart = 4.dp.toInt()
+        })
+        content.addView(filters, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            48.dp.toInt()
+        ))
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        val lines = TextView(this).apply {
+            textSize = 10f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextColor(getColor(R.color.text_primary))
+            setPadding(4.dp.toInt(), 2.dp.toInt(), 4.dp.toInt(), 2.dp.toInt())
+        }
+        scroll.addView(lines)
+        content.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            0,
+            1f
+        ))
+        panel.addView(content)
+        frame.addView(panel, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            208.dp.toInt(),
+            Gravity.BOTTOM or Gravity.START
+        ).apply {
+            setMargins(8.dp.toInt(), 8.dp.toInt(), 8.dp.toInt(), 8.dp.toInt())
+        })
+        frame.addView(collapsedBar, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            48.dp.toInt(),
+            Gravity.BOTTOM or Gravity.START
+        ).apply {
+            setMargins(8.dp.toInt(), 8.dp.toInt(), 8.dp.toInt(), 8.dp.toInt())
+        })
+        retryStageButton.bringToFront()
+        diagnosticPanel = panel
+        diagnosticCollapsedText = collapsedText
+        diagnosticScroll = scroll
+        diagnosticText = lines
+        renderDiagnosticPanel()
+    }
+
+    private fun appendDiagnostic(message: String) {
+        if (!BuildConfig.DEBUG || isFinishing || isDestroyed) return
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            runOnUiThread { appendDiagnostic(message) }
+            return
+        }
+        val timestamp = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault()).format(Date())
+        DiagnosticsLog.append(timestamp, message)
+        renderDiagnosticPanel()
+    }
+
+    private fun renderDiagnosticPanel() {
+        val allLines = DiagnosticsLog.snapshot()
+        val visibleLines = allLines.filter { line ->
+            (!showOnlyErrors || line.isError) &&
+                (!showOnlyPartMounted || line.isPartMounted)
+        }
+        val rendered = SpannableStringBuilder()
+        visibleLines.forEachIndexed { index, line ->
+            if (index > 0) rendered.append('\n')
+            val start = rendered.length
+            rendered.append(line.timestamp).append(' ').append(line.message)
+            if (line.count > 1) rendered.append(" ×").append(line.count.toString())
+            if (line.isError) {
+                rendered.setSpan(
+                    ForegroundColorSpan(getColor(R.color.danger_rose)),
+                    start,
+                    rendered.length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+            }
+        }
+        diagnosticText?.text = rendered
+        diagnosticScroll?.post { diagnosticScroll?.fullScroll(View.FOCUS_DOWN) }
+        val latestError = allLines.lastOrNull { it.isError }
+        val summary = latestError ?: allLines.lastOrNull()
+        val summaryText = summary?.let {
+            "×${it.count} · ${it.message}"
+        } ?: "Diagnóstico 3D · Sin eventos"
+        diagnosticCollapsedText?.text = if (summary?.isError == true) {
+            SpannableStringBuilder(summaryText).apply {
+                setSpan(
+                    ForegroundColorSpan(getColor(R.color.danger_rose)),
+                    0,
+                    length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+            }
+        } else {
+            summaryText
+        }
+    }
+
+    private fun copyDiagnostics() {
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        val allLines = DiagnosticsLog.snapshot()
+        val caseName = selectedProducts["case"]?.nombre
+            ?: DiagnosticsLog.caseName()
+            ?: "No seleccionado"
+        val text = buildString {
+            append("App: TACNALAPTOP ${BuildConfig.VERSION_NAME}\n")
+            append("Gabinete: $caseName")
+            if (allLines.isNotEmpty()) {
+                append("\n\n")
+                append(allLines.joinToString("\n") { line ->
+                    buildString {
+                        append(line.timestamp).append(' ').append(line.message)
+                        if (line.count > 1) append(" ×").append(line.count)
+                    }
+                })
+            }
+        }
+        clipboard.setPrimaryClip(
+            ClipData.newPlainText(
+                "Diagnóstico TACNALAPTOP",
+                text
+            )
+        )
     }
 
     private fun retryStage() {
@@ -402,7 +653,7 @@ class BuildPcActivity : AppCompatActivity() {
     }
 
     private fun openProductPicker(isSecondUnit: Boolean) {
-        if (activePickerDialog?.isShowing == true || !consumeNavClick()) return
+        if (activePickerDialog?.isShowing == true) return
         val step = stages[currentStage]
         val candidates = products.filter { PcCompatibilityBrain.slotForProduct(it) == step.slot }
         val compatible = filterCompatible(
@@ -484,7 +735,6 @@ class BuildPcActivity : AppCompatActivity() {
         activePickerDialog = dialog
         dialog.setOnDismissListener {
             if (activePickerDialog === dialog) activePickerDialog = null
-            lastNavClickElapsedMs = SystemClock.elapsedRealtime()
         }
         dialog.show()
     }
@@ -519,6 +769,9 @@ class BuildPcActivity : AppCompatActivity() {
             }
             stageView.highlight(step.slot)
             stageView.focus(step.slot)
+        }
+        if (BuildConfig.DEBUG && step.slot == "case") {
+            DiagnosticsLog.setCaseName(product?.nombre)
         }
         reconcileQuantities()
         stageView.setGhostSlots(requiredGhostSlots.filterNot(selectedProducts::containsKey))
@@ -1135,6 +1388,46 @@ class BuildPcActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_PRODUCTS = "catalog_products"
-        private const val NAV_CLICK_DEBOUNCE_MS = 320L
+        private const val NAV_CLICK_DEBOUNCE_MS = 200L
     }
+}
+
+private object DiagnosticsLog {
+    data class Entry(
+        val timestamp: String,
+        val message: String,
+        var count: Int = 1
+    ) {
+        val isError: Boolean
+            get() = message.startsWith("ERROR:", ignoreCase = true)
+
+        val isPartMounted: Boolean
+            get() = message.startsWith("INFO: partMounted", ignoreCase = true)
+    }
+
+    private const val MAX_LINES = 300
+    private val lines = mutableListOf<Entry>()
+    private var selectedCaseName: String? = null
+
+    @Synchronized
+    fun append(timestamp: String, message: String) {
+        val previous = lines.lastOrNull()
+        if (previous?.message == message) {
+            previous.count += 1
+            return
+        }
+        lines += Entry(timestamp, message)
+        if (lines.size > MAX_LINES) lines.removeAt(0)
+    }
+
+    @Synchronized
+    fun snapshot(): List<Entry> = lines.map { it.copy() }
+
+    @Synchronized
+    fun setCaseName(name: String?) {
+        selectedCaseName = name?.takeIf(String::isNotBlank)
+    }
+
+    @Synchronized
+    fun caseName(): String? = selectedCaseName
 }
