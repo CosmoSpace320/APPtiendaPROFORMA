@@ -13,7 +13,6 @@ const rotationSpeed = Number(params.get('rotationSpeed') || '0') * Math.PI / 180
 const bridge = window.AndroidBridge;
 const loader = new GLTFLoader();
 const gltfCache = new Map();
-const clock = new THREE.Clock();
 const activeAnimations = new Set();
 const slotRevisions = Object.create(null);
 const ghostRevisions = new Map();
@@ -46,6 +45,7 @@ let pinchDistance = 0;
 let dragging = false;
 let singleRoot = null;
 let motionTime = 0;
+let lastFrameTime = performance.now();
 let modelMotion = [];
 let modelMixer = null;
 let mixerRoot = null;
@@ -272,7 +272,8 @@ function updateCinematicStage(delta) {
 function renderFrame(now) {
   animationFrame = 0;
   if (!visible || !renderer) return;
-  const delta = Math.min(clock.getDelta(), 0.05);
+  const delta = Math.min(Math.max((now - lastFrameTime) / 1000, 0), 0.05);
+  lastFrameTime = now;
   motionTime += delta;
   if (!reduceMotion && rotationSpeed !== 0 && singleRoot) {
     singleRoot.rotation.y += rotationSpeed * delta;
@@ -1829,7 +1830,7 @@ window.TacnaStage = {
     visible = false;
     if (animationFrame) cancelAnimationFrame(animationFrame);
     animationFrame = 0;
-    clock.stop();
+    lastFrameTime = performance.now();
     stopModelMixer();
   },
   resume() {
@@ -1841,7 +1842,7 @@ window.TacnaStage = {
       pausedAt = null;
     }
     visible = true;
-    clock.start();
+    lastFrameTime = performance.now();
     if (!reduceMotion) startModelMixer();
     requestRender();
   }

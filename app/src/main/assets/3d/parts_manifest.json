@@ -100,57 +100,57 @@
         },
         "liquida": {
           "file": "parts/cooler_liquida.glb",
-          "scale": [0.84, 0.84, 0.84],
-          "offset": [0, 0.01, 0.01],
+          "scale": [1, 1, 1],
+          "offset": [0, 0, 0],
           "caseProfiles": {
-            "default": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0.01] },
-            "negro": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0.01] },
-            "gamer_vidrio": { "scale": [0.84, 0.84, 0.84], "offset": [0.015, 0.01, 0.02] },
-            "gamer_vidrio_v2": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0.01] }
+            "default": { "scale": [1, 0.96, 1], "offset": [0, 0, 0] },
+            "negro": { "scale": [1, 0.96, 1], "offset": [0, 0, 0] },
+            "gamer_vidrio": { "scale": [0.95, 0.86, 0.68], "offset": [0, 0, 0] },
+            "gamer_vidrio_v2": { "scale": [1, 0.96, 1], "offset": [0, 0, 0] }
           }
         },
         "liquid": {
           "file": "parts/cooler_liquida.glb",
-          "scale": [0.84, 0.84, 0.84],
-          "offset": [0, 0.01, 0.01],
+          "scale": [1, 1, 1],
+          "offset": [0, 0, 0],
           "caseProfiles": {
-            "default": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0.01] },
-            "negro": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0.01] },
-            "gamer_vidrio": { "scale": [0.84, 0.84, 0.84], "offset": [0.015, 0.01, 0.02] },
-            "gamer_vidrio_v2": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0.01] }
+            "default": { "scale": [1, 0.96, 1], "offset": [0, 0, 0] },
+            "negro": { "scale": [1, 0.96, 1], "offset": [0, 0, 0] },
+            "gamer_vidrio": { "scale": [0.95, 0.86, 0.68], "offset": [0, 0, 0] },
+            "gamer_vidrio_v2": { "scale": [1, 0.96, 1], "offset": [0, 0, 0] }
           }
         },
         "aio": {
           "file": "parts/cooler_liquida.glb",
-          "scale": [0.84, 0.84, 0.84],
-          "offset": [0, 0.01, 0.01],
+          "scale": [1, 1, 1],
+          "offset": [0, 0, 0],
           "caseProfiles": {
-            "default": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0.01] },
-            "negro": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0.01] },
-            "gamer_vidrio": { "scale": [0.84, 0.84, 0.84], "offset": [0.015, 0.01, 0.02] },
-            "gamer_vidrio_v2": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0.01] }
+            "default": { "scale": [1, 0.96, 1], "offset": [0, 0, 0] },
+            "negro": { "scale": [1, 0.96, 1], "offset": [0, 0, 0] },
+            "gamer_vidrio": { "scale": [0.95, 0.86, 0.68], "offset": [0, 0, 0] },
+            "gamer_vidrio_v2": { "scale": [1, 0.96, 1], "offset": [0, 0, 0] }
           }
         },
         "liquida_360": {
           "file": "parts/cooler_liquida_360.glb",
-          "scale": [0.82, 0.82, 0.82],
-          "offset": [0.042, 0.041, 0.063],
+          "scale": [1, 1, 1],
+          "offset": [0, 0, 0],
           "caseProfiles": {
-            "default": { "scale": [0.82, 0.82, 0.82], "offset": [0.042, 0.041, 0.063] },
-            "negro": { "scale": [0.82, 0.82, 0.82], "offset": [0.042, 0.041, 0.063] },
-            "gamer_vidrio": { "scale": [0.75, 0.82, 0.82], "offset": [0.042, 0.025, 0.063] },
-            "gamer_vidrio_v2": { "scale": [0.82, 0.82, 0.82], "offset": [0.042, 0.041, 0.063] }
+            "default": { "scale": [0.95, 0.85, 1], "offset": [0, 0, 0] },
+            "negro": { "scale": [0.95, 0.85, 1], "offset": [0, 0, 0] },
+            "gamer_vidrio": { "scale": [0.65, 0.85, 0.68], "offset": [0, 0, 0] },
+            "gamer_vidrio_v2": { "scale": [0.95, 0.85, 1], "offset": [0, 0, 0] }
           }
         },
         "aio_360": {
           "file": "parts/cooler_liquida_360.glb",
-          "scale": [0.82, 0.82, 0.82],
-          "offset": [0.042, 0.041, 0.063],
+          "scale": [1, 1, 1],
+          "offset": [0, 0, 0],
           "caseProfiles": {
-            "default": { "scale": [0.82, 0.82, 0.82], "offset": [0.042, 0.041, 0.063] },
-            "negro": { "scale": [0.82, 0.82, 0.82], "offset": [0.042, 0.041, 0.063] },
-            "gamer_vidrio": { "scale": [0.75, 0.82, 0.82], "offset": [0.042, 0.025, 0.063] },
-            "gamer_vidrio_v2": { "scale": [0.82, 0.82, 0.82], "offset": [0.042, 0.041, 0.063] }
+            "default": { "scale": [0.95, 0.85, 1], "offset": [0, 0, 0] },
+            "negro": { "scale": [0.95, 0.85, 1], "offset": [0, 0, 0] },
+            "gamer_vidrio": { "scale": [0.65, 0.85, 0.68], "offset": [0, 0, 0] },
+            "gamer_vidrio_v2": { "scale": [0.95, 0.85, 1], "offset": [0, 0, 0] }
           }
         }
       },

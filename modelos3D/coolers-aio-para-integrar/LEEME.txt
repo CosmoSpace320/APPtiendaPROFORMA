@@ -1,0 +1,21 @@
+PAQUETE PARA INTEGRAR LOS COOLERS AIO
+
+Archivos incluidos:
+- cooler_liquida.glb (240 mm)
+- cooler_liquida_360.glb (360 mm)
+- parts_manifest.json (manifiesto completo con las variantes AIO actualizadas)
+
+Instalacion:
+1. Copia los dos archivos .glb a:
+   app/src/main/assets/3d/parts/
+2. Integra las variantes "liquida", "liquid", "aio", "liquida_360" y
+   "aio_360" de slots.cooler.variants desde parts_manifest.json en el
+   manifiesto de tu proyecto. Si reemplazas el manifiesto completo, conserva
+   primero una copia del que ya tienes.
+
+El pivote del GLB coincide con la cara de contacto del coldplate y las
+variantes AIO usan escala [1, 1, 1] y offset [0, 0, 0].
+El radiador 360 mm esta pensado para gabinetes del tamano Corsair 4000D;
+no cabe en el perfil gamer_vidrio de 0.300 m de ancho.
+
+Este paquete no modifica la carpeta de tu proyecto Android.

@@ -23,7 +23,7 @@
 `node validate_parts_manifest.js` verifica todas las variantes y cuatro gabinetes, con 0 errores y 0 warnings.
 
 - GPU triple: aproximadamente `255 × 75 × 84 mm`; GPU compacta: `180 × 75 × 84 mm`.
-- En `gamer_vidrio`, el radiador líquido queda a 13 mm del techo y a 30 mm de la pared trasera −Z. En `gamer_vidrio_v2`, queda a 27 mm del techo y a 43 mm de −Z.
+- Para los AIO actuales de 240 mm, `gamer_vidrio` conserva 6 mm al techo y 6 mm a −Z; `gamer_vidrio_v2` conserva 6 mm al techo y 8 mm a −Z. En los modelos de 360 mm, `gamer_vidrio` conserva 7 mm al techo y 6 mm a −Z; `gamer_vidrio_v2`, 21 mm y 8 mm respectivamente. Los perfiles reducen la escala del radiador sin desplazar la bomba del socket.
 - El conjunto de cableado queda dentro de `gamer_vidrio` con al menos 9 mm en su lado más cercano (X positivo y −Z); supera el margen requerido de 5 mm. Los otros gabinetes tienen holguras mayores.
 - Las dos anclas SATA mantienen 85 mm de separación vertical y el mismo plano Z por perfil de gabinete.
 
@@ -51,3 +51,40 @@ En la app, probar cambios rápidos de GPU/cooler, selección y reselección, al 
 
 - Los cables son rutas procedurales representativas, no modelos eléctricos de fabricante; se alternan entre trazados de gabinete y se ocultan por componente instalado.
 - Las dimensiones de modelos son aproximaciones para el armador. La validación prueba cajas y holguras, pero se recomienda inspección visual en WebView/dispositivo para confirmar conectores y oclusión desde distintos ángulos.
+
+## Integración AIO y HUD inmersivo
+
+### Problema y causa raíz
+
+- Los GLB AIO recibidos reemplazaron los modelos locales, pero el radiador de 360 mm excede el ancho útil del gabinete `gamer_vidrio` si se usa a escala completa. Los perfiles del manifiesto necesitaban reducir la escala sin desplazar el coldplate.
+- El selector de pasos y las tarjetas duplicadas ocupaban espacio sobre el visor; no había una forma rápida de despejar la vista sin desmontar el estado de selección. El gesto debía distinguir un tap de una órbita y respetar el ajuste de movimiento reducido.
+- El reloj de `THREE.Clock` producía el aviso de deprecación de Three.js.
+
+### Archivos, símbolos y cambios
+
+- [`parts_manifest.json`](../app/src/main/assets/3d/parts_manifest.json): las variantes `liquida`, `liquid` y `aio` usan el modelo de 240 mm; `liquida_360` y `aio_360` usan el de 360 mm. Los perfiles estrechos y anchos mantienen la bomba centrada, reducen la escala para el gabinete estrecho y conservan offset cero.
+- [`cooler_liquida.glb`](../app/src/main/assets/3d/parts/cooler_liquida.glb) y [`cooler_liquida_360.glb`](../app/src/main/assets/3d/parts/cooler_liquida_360.glb): modelos locales actualizados desde el paquete AIO.
+- [`stage.js`](../app/src/main/assets/3d/stage/stage.js), `renderFrame`, `pause` y `resume`: delta de tiempo calculado con `performance.now()` y reiniciado al reanudar.
+- [`PcStageView.kt`](../app/src/main/java/com/example/tacnalaptop_servicios_web/ui/showcase/PcStageView.kt), `dispatchTouchEvent` y `trackStageTap`: detecta taps de menos de 220 ms y 10 dp, sin contar arrastre ni multitouch; el seguimiento se limpia en cancelación, pausa y liberación.
+- [`BuildPcActivity.kt`](../app/src/main/java/com/example/tacnalaptop_servicios_web/BuildPcActivity.kt), `toggleControlsPanel`, `setupDiagnosticPanel` y `buildSpinnerAdapter`: tarjeta inferior única y plegable, selectores independientes para unidades RAM/SSD, selector compacto de gabinete, y registro 3D plegable arriba en builds debug. La transición usa alpha/translation con ease-out; con movimiento reducido cambia directamente la visibilidad. También se retiró la inicialización de `btnBuildChecker`, que ya no existe en el layout.
+- [`activity_build_pc.xml`](../app/src/main/res/layout/activity_build_pc.xml): PcStageView ocupa la pantalla y el HUD conserva la barra superior oscura, tarjeta inferior única y botones de finalización/edición.
+
+### Cajas y holguras AIO verificadas
+
+Las cajas calculadas por `node validate_parts_manifest.js` quedan dentro de los cuatro gabinetes. Las medidas originales son `245 × 169 × 120 mm` para el modelo de 240 mm y `325 × 169 × 120 mm` para el de 360 mm; los perfiles aplican escala por gabinete.
+
+| Variante y gabinete | Caja montada (min → max, m) | Techo | Pared −Z |
+|---|---|---:|---:|
+| 240 mm, `default`/`negro` | `(-0.158, 0.287, -0.127) → (0.088, 0.450, -0.007)` | 5 mm | 8 mm |
+| 240 mm, `gamer_vidrio` | `(-0.143, 0.291, -0.114) → (0.090, 0.436, -0.032)` | 6 mm | 6 mm |
+| 240 mm, `gamer_vidrio_v2` | `(-0.158, 0.287, -0.127) → (0.088, 0.450, -0.007)` | 6 mm | 8 mm |
+| 360 mm, `default`/`negro` | `(-0.191, 0.291, -0.127) → (0.118, 0.435, -0.007)` | 20 mm | 8 mm |
+| 360 mm, `gamer_vidrio` | `(-0.143, 0.291, -0.114) → (0.068, 0.435, -0.032)` | 7 mm | 6 mm |
+| 360 mm, `gamer_vidrio_v2` | `(-0.191, 0.291, -0.127) → (0.118, 0.435, -0.007)` | 21 mm | 8 mm |
+
+### Verificación y prueba manual pendiente
+
+- `node --check app/src/main/assets/3d/stage/stage.js`: correcto.
+- `node validate_parts_manifest.js`: 34 referencias verificadas, 0 errores y 0 warnings.
+- `.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug`: `BUILD SUCCESSFUL`.
+- Falta comprobar en un dispositivo real la separación visual entre el radiador, el techo y la bomba, así como interrumpir/revertir el gesto de ocultación con movimiento reducido activo.

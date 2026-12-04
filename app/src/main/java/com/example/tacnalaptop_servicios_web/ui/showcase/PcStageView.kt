@@ -66,7 +66,13 @@ class PcStageView @JvmOverloads constructor(
     private var highlightColor = Color.rgb(46, 209, 139)
     private var reduceMotion = !context.animationsEnabled()
     private var lastLoadingState = false
+    private var stageTapPointerId = MotionEvent.INVALID_POINTER_ID
+    private var stageTapStartedAt = 0L
+    private var stageTapStartX = 0f
+    private var stageTapStartY = 0f
+    private var stageTapEligible = false
     var onPartTapped: ((String) -> Unit)? = null
+    var onStageTap: (() -> Unit)? = null
     var onSceneReady: (() -> Unit)? = null
     var onFatalError: ((String) -> Unit)? = null
     var onLoadingStateChanged: ((Boolean) -> Unit)? = null
@@ -228,6 +234,7 @@ class PcStageView @JvmOverloads constructor(
     }
 
     fun pauseStage() {
+        resetStageTap()
         loader.pauseAnimation()
         webView?.apply {
             evaluateJavascript("window.TacnaStage?.pause()", null)
@@ -245,6 +252,7 @@ class PcStageView @JvmOverloads constructor(
 
     fun release() {
         if (released) return
+        resetStageTap()
         if (lastLoadingState) {
             lastLoadingState = false
             onLoadingStateChanged?.invoke(false)
@@ -270,18 +278,60 @@ class PcStageView @JvmOverloads constructor(
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val simpleTap = trackStageTap(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN ||
             event.actionMasked == MotionEvent.ACTION_MOVE
         ) {
             parent?.requestDisallowInterceptTouchEvent(true)
         }
         val handled = super.dispatchTouchEvent(event)
+        if (simpleTap) onStageTap?.invoke()
         if (event.actionMasked == MotionEvent.ACTION_UP ||
             event.actionMasked == MotionEvent.ACTION_CANCEL
         ) {
             parent?.requestDisallowInterceptTouchEvent(false)
         }
         return handled
+    }
+
+    private fun trackStageTap(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                stageTapPointerId = event.getPointerId(0)
+                stageTapStartedAt = event.eventTime
+                stageTapStartX = event.x
+                stageTapStartY = event.y
+                stageTapEligible = true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> stageTapEligible = false
+            MotionEvent.ACTION_MOVE -> {
+                val pointerIndex = event.findPointerIndex(stageTapPointerId)
+                if (pointerIndex < 0) {
+                    stageTapEligible = false
+                } else {
+                    val dx = event.getX(pointerIndex) - stageTapStartX
+                    val dy = event.getY(pointerIndex) - stageTapStartY
+                    if (dx * dx + dy * dy >= TAP_SLOP_PX * TAP_SLOP_PX) {
+                        stageTapEligible = false
+                    }
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                val isSimpleTap = stageTapEligible &&
+                    event.getPointerId(0) == stageTapPointerId &&
+                    event.eventTime - stageTapStartedAt < TAP_TIMEOUT_MS
+                resetStageTap()
+                return isSimpleTap
+            }
+            MotionEvent.ACTION_CANCEL -> resetStageTap()
+        }
+        return false
+    }
+
+    private fun resetStageTap() {
+        stageTapPointerId = MotionEvent.INVALID_POINTER_ID
+        stageTapStartedAt = 0L
+        stageTapEligible = false
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -627,5 +677,8 @@ class PcStageView @JvmOverloads constructor(
         const val STAGE_URL = "https://$ASSET_HOST/assets/3d/stage/index.html"
         const val BRIDGE_NAME = "AndroidBridge"
         const val TAG = "PcStageView"
+        const val TAP_TIMEOUT_MS = 220L
+        val TAP_SLOP_PX = 10f * android.content.res.Resources.getSystem()
+            .displayMetrics.density
     }
 }
