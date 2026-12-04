@@ -61,6 +61,7 @@ class PcStageView @JvmOverloads constructor(
     private var storageVariants: List<String> = emptyList()
     private var ghostSlots: List<String> = emptyList()
     private var focusPreset = "general"
+    private var buildCompleteMode = false
     private var highlightSlot: String? = null
     private var highlightColor = Color.rgb(46, 209, 139)
     private var reduceMotion = !context.animationsEnabled()
@@ -176,7 +177,17 @@ class PcStageView @JvmOverloads constructor(
     }
 
     fun startFinalShowcase() {
-        enqueue("window.TacnaStage?.startFinalShowcase()")
+        setBuildCompleteMode(true)
+    }
+
+    fun focusComponent(slot: String) {
+        focusPreset = slot
+        enqueue("window.TacnaStage?.focusComponent(${JSONObject.quote(slot)})")
+    }
+
+    fun setBuildCompleteMode(enabled: Boolean) {
+        buildCompleteMode = enabled
+        enqueue("window.TacnaStage?.setBuildCompleteMode($enabled)")
     }
 
     fun setGhostSlots(slots: List<String>) {
@@ -203,6 +214,8 @@ class PcStageView @JvmOverloads constructor(
         ramVariants = emptyList()
         storageVariants = emptyList()
         ghostSlots = emptyList()
+        focusPreset = "general"
+        buildCompleteMode = false
         highlightSlot = null
         caseStateKnown = false
         caseVariant = null
@@ -240,6 +253,8 @@ class PcStageView @JvmOverloads constructor(
         loader.hideLoading()
         pendingJsCalls.clear()
         webView?.apply {
+            evaluateJavascript("window.TacnaStage?.pause()", null)
+            onPause()
             stopLoading()
             removeJavascriptInterface(BRIDGE_NAME)
             (parent as? ViewGroup)?.removeView(this)
@@ -421,6 +436,7 @@ class PcStageView @JvmOverloads constructor(
             .put("storageVariants", JSONArray().apply { storageVariants.forEach(::put) })
             .put("ghostSlots", JSONArray().apply { ghostSlots.forEach(::put) })
             .put("focus", focusPreset)
+            .put("buildCompleteMode", buildCompleteMode)
             .put("highlight", highlightSlot ?: JSONObject.NULL)
             .put("highlightColor", highlightColor)
             .put("reduceMotion", reduceMotion)

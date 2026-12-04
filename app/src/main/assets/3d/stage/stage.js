@@ -15,7 +15,7 @@ const loader = new GLTFLoader();
 const gltfCache = new Map();
 const clock = new THREE.Clock();
 const activeAnimations = new Set();
-const slotLoadSeq = Object.create(null);
+const slotRevisions = Object.create(null);
 const ghostRevisions = new Map();
 const ghostSlots = new Set();
 const pendingPartSlots = new Set();
@@ -39,6 +39,7 @@ let selectedSlot = null;
 let outlineNodes = [];
 let animationFrame = 0;
 let visible = true;
+let pausedAt = null;
 let pointerDown = null;
 const pointers = new Map();
 let pinchDistance = 0;
@@ -60,6 +61,20 @@ let finalShowcase = false;
 let cameraTransition = null;
 let loadingStateNotified = false;
 let lastFocusedSlot = 'general';
+const cinematicStage = {
+  focusSlot: null,
+  buildComplete: false,
+  materials: [],
+  fans: [],
+  focusTarget: new THREE.Vector3(0, 0.22, -0.02),
+  lightPositionTarget: new THREE.Vector3(0.18, 0.42, 0.28),
+  keyLight: null,
+  fillLight: null,
+  rimLight: null,
+  spotLight: null,
+  floorGlow: null,
+  reflectiveFloor: null
+};
 
 function emit(type, payload = {}) {
   if (!bridge || typeof bridge.onEvent !== 'function') return;
@@ -132,6 +147,10 @@ function serial(name, fn) {
   };
 }
 
+function concurrent(name, fn) {
+  return (...args) => fn(...args).catch((error) => emitPartError(name, '', error));
+}
+
 function loadGltf(path) {
   const assetPath = path.replace(/^3d\//, '');
   const url = new URL(assetPath, assetRoot).href;
@@ -183,6 +202,73 @@ function requestRender() {
   animationFrame = requestAnimationFrame(renderFrame);
 }
 
+function updateCinematicStage(delta) {
+  const blend = 1 - Math.exp(-6 * delta);
+  const focused = Boolean(cinematicStage.focusSlot);
+  let changing = false;
+  for (const state of cinematicStage.materials) {
+    if (!state.root.parent && state.root !== caseRoot) continue;
+    const active = focused && state.slot === cinematicStage.focusSlot;
+    const target = focused && !active ? 0.15 : 1;
+    state.factor += (target - state.factor) * blend;
+    if (Math.abs(target - state.factor) > 0.002) changing = true;
+    if (state.material.color && state.baseColor) {
+      state.material.color.copy(state.baseColor).multiplyScalar(state.factor);
+    }
+    if (state.material.emissive && state.baseEmissive) {
+      state.material.emissive.copy(state.baseEmissive).multiplyScalar(state.factor);
+      state.material.emissiveIntensity = state.baseEmissiveIntensity *
+        (state.isRgb ? (cinematicStage.buildComplete ? 1.25 : active ? 1.5 : 0.18) : 1);
+    }
+    if (state.isGlass) {
+      const opacityFactor = focused ? 0.12 : cinematicStage.buildComplete ? 0.82 : 0.45;
+      state.material.opacity = state.baseOpacity * opacityFactor;
+    }
+    state.rimUniforms.intensity.value = focused ? (active ? 1.15 : 0.06) :
+      cinematicStage.buildComplete ? 0.5 : 0.16;
+  }
+
+  const keyTarget = cinematicStage.buildComplete ? 2.0 : focused ? 0.95 : 1.45;
+  const fillTarget = cinematicStage.buildComplete ? 1.15 : focused ? 0.35 : 0.72;
+  const rimTarget = cinematicStage.buildComplete ? 1.5 : focused ? 2.2 : 0.85;
+  const spotTarget = focused ? 4.2 : cinematicStage.buildComplete ? 1.15 : 0.15;
+  const keyLight = cinematicStage.keyLight;
+  const fillLight = cinematicStage.fillLight;
+  const rimLight = cinematicStage.rimLight;
+  const spotLight = cinematicStage.spotLight;
+  if (keyLight) {
+    keyLight.intensity += (keyTarget - keyLight.intensity) * blend;
+    if (Math.abs(keyTarget - keyLight.intensity) > 0.01) changing = true;
+  }
+  if (fillLight) {
+    fillLight.intensity += (fillTarget - fillLight.intensity) * blend;
+    if (Math.abs(fillTarget - fillLight.intensity) > 0.01) changing = true;
+  }
+  if (rimLight) {
+    rimLight.intensity += (rimTarget - rimLight.intensity) * blend;
+    if (Math.abs(rimTarget - rimLight.intensity) > 0.01) changing = true;
+  }
+  if (spotLight) {
+    spotLight.intensity += (spotTarget - spotLight.intensity) * blend;
+    if (Math.abs(spotTarget - spotLight.intensity) > 0.01) changing = true;
+  }
+  if (cinematicStage.spotLight) {
+    cinematicStage.spotLight.position.lerp(cinematicStage.lightPositionTarget, blend);
+    cinematicStage.spotLight.target.position.lerp(cinematicStage.focusTarget, blend);
+  }
+  if (cinematicStage.floorGlow) {
+    const floorTarget = focused ? 0.38 : cinematicStage.buildComplete ? 0.58 : 0.3;
+    cinematicStage.floorGlow.material.uniforms.uOpacity.value +=
+      (floorTarget - cinematicStage.floorGlow.material.uniforms.uOpacity.value) * blend;
+  }
+  if (cinematicStage.buildComplete && !reduceMotion) {
+    for (const fan of cinematicStage.fans) {
+      fan.node.rotation.y += fan.speed * delta;
+    }
+  }
+  return changing;
+}
+
 function renderFrame(now) {
   animationFrame = 0;
   if (!visible || !renderer) return;
@@ -191,16 +277,14 @@ function renderFrame(now) {
   if (!reduceMotion && rotationSpeed !== 0 && singleRoot) {
     singleRoot.rotation.y += rotationSpeed * delta;
   }
-  if (!reduceMotion && finalShowcase && caseRoot) {
-    caseRoot.rotation.y += 0.16 * delta;
-  }
   const deskOpacityChanging = updateDeskOpacity();
   if (!reduceMotion) {
     if (modelMixer) modelMixer.update(delta);
     else updateModelMotion(motionTime);
   }
+  const cinematicChanging = updateCinematicStage(delta);
 
-  for (const animation of [...activeAnimations]) {
+  for (const animation of activeAnimations) {
     const raw = Math.min((now - animation.startedAt) / animation.duration, 1);
     animation.update(easeOut(raw));
     if (raw === 1) activeAnimations.delete(animation);
@@ -214,9 +298,10 @@ function renderFrame(now) {
   if (
     activeAnimations.size > 0 ||
     deskOpacityChanging ||
+    cinematicChanging ||
     (!reduceMotion &&
       (rotationSpeed !== 0 && singleRoot || modelMixer || modelMotion.length > 0 ||
-        finalShowcase))
+        finalShowcase || cinematicStage.buildComplete))
   ) {
     requestRender();
   }
@@ -255,21 +340,85 @@ function animate(duration, update, finish) {
 
 function addEnvironment() {
   scene = new THREE.Scene();
-  scene.background = null;
+  scene.background = new THREE.Color(0x050507);
+  scene.fog = new THREE.FogExp2(0x080a10, 0.55);
   camera = new THREE.PerspectiveCamera(30, 1, 0.01, 50);
   camera.position.set(0.52, 0.46, 0.78);
   camera.lookAt(cameraTarget);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 1.35));
+  cinematicStage.fillLight = new THREE.HemisphereLight(0x94cfff, 0x10121a, 0.72);
+  scene.add(cinematicStage.fillLight);
   const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
   keyLight.position.set(2.5, 4, 3);
-  keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.castShadow = false;
+  cinematicStage.keyLight = keyLight;
   scene.add(keyLight);
+  cinematicStage.rimLight = new THREE.PointLight(0x24ffd0, 0.85, 1.6, 2);
+  cinematicStage.rimLight.position.set(-0.45, 0.42, -0.22);
+  scene.add(cinematicStage.rimLight);
+  cinematicStage.spotLight = new THREE.SpotLight(0xff3f72, 0.15, 1.5, Math.PI / 4.2, 0.88, 2);
+  cinematicStage.spotLight.position.copy(cinematicStage.lightPositionTarget);
+  cinematicStage.spotLight.castShadow = false;
+  cinematicStage.spotLight.target.position.copy(cinematicStage.focusTarget);
+  scene.add(cinematicStage.spotLight, cinematicStage.spotLight.target);
+
+  const floorGlowMaterial = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uColor: { value: new THREE.Color(0x263044) },
+      uOpacity: { value: 0.3 }
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      void main() {
+        float radius = distance(vUv, vec2(0.5));
+        float falloff = 1.0 - smoothstep(0.02, 0.5, radius);
+        gl_FragColor = vec4(uColor, falloff * uOpacity);
+      }
+    `
+  });
+  cinematicStage.floorGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.8, 1.35),
+    floorGlowMaterial
+  );
+  cinematicStage.floorGlow.rotation.x = -Math.PI / 2;
+  cinematicStage.floorGlow.position.y = -0.012;
+  scene.add(cinematicStage.floorGlow);
+
+  cinematicStage.reflectiveFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.8, 1.35),
+    new THREE.MeshPhysicalMaterial({
+      color: 0x111721,
+      metalness: 0.32,
+      roughness: 0.28,
+      clearcoat: 0.24,
+      clearcoatRoughness: 0.38,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide
+    })
+  );
+  cinematicStage.reflectiveFloor.rotation.x = -Math.PI / 2;
+  cinematicStage.reflectiveFloor.position.y = -0.018;
+  scene.add(cinematicStage.reflectiveFloor);
 
   tableMesh = new THREE.Mesh(
     new THREE.BoxGeometry(2.4, 0.08, 1.8),
-    new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 })
+    new THREE.MeshStandardMaterial({
+      color: 0x11151c,
+      roughness: 0.3,
+      metalness: 0.42
+    })
   );
   tableMesh.position.set(0, -0.1, 0);
   tableMesh.visible = false;
@@ -286,6 +435,87 @@ function addEnvironment() {
   scene.add(deskMesh);
   stageRoot = new THREE.Group();
   scene.add(stageRoot);
+}
+
+function registerCinematicRoot(root, slot) {
+  if (!root) return;
+  root.traverse((node) => {
+    if (node.isMesh) {
+      const source = Array.isArray(node.material) ? node.material : [node.material];
+      let materials = source;
+      if (!(slot === 'case' && node.userData.caseMaterial)) {
+        materials = source.map((material) => material.clone());
+        node.material = Array.isArray(node.material) ? materials : materials[0];
+        if (slot === 'case') {
+          node.userData.cinematicMaterials = materials;
+        } else {
+          if (!node.userData.ownedMaterials) node.userData.ownedMaterials = [];
+          node.userData.ownedMaterials.push(...materials);
+        }
+      }
+      materials.forEach((material) => {
+        const rimUniforms = {
+          color: { value: new THREE.Color(0x24ffd0) },
+          intensity: { value: 0 }
+        };
+        const originalCompile = material.onBeforeCompile;
+        material.onBeforeCompile = function (shader, rendererInstance) {
+          originalCompile.call(this, shader, rendererInstance);
+          shader.uniforms.uTacnaRimColor = rimUniforms.color;
+          shader.uniforms.uTacnaRimIntensity = rimUniforms.intensity;
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <output_fragment>',
+            `float tacnaRim = pow(1.0 - max(dot(normalize(normal), normalize(vViewPosition)), 0.0), 2.2);
+             outgoingLight += uTacnaRimColor * tacnaRim * uTacnaRimIntensity;
+             #include <output_fragment>`
+          );
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <common>',
+            '#include <common>\nuniform vec3 uTacnaRimColor;\nuniform float uTacnaRimIntensity;'
+          );
+        };
+        material.customProgramCacheKey = () => 'tacna-cinematic-rim-v1';
+        material.userData.tacnaRimUniforms = rimUniforms;
+        material.needsUpdate = true;
+        const isGlass = /glass_panel|glass/i.test(node.name);
+        const isRgb = /rgb_ring|rgb_bar|vrm_led|led/i.test(node.name);
+        cinematicStage.materials.push({
+          root,
+          slot,
+          node,
+          material,
+          baseColor: material.color?.clone() || null,
+          baseEmissive: material.emissive?.clone() || null,
+          baseOpacity: material.opacity,
+          baseEmissiveIntensity: material.emissiveIntensity || 1,
+          factor: 1,
+          isGlass,
+          isRgb,
+          rimUniforms
+        });
+      });
+    }
+    if (/^fan_blades(?:_|$)/i.test(node.name)) {
+      cinematicStage.fans.push({
+        root,
+        node,
+        speed: 5.2 + cinematicStage.fans.length % 3
+      });
+    }
+  });
+}
+
+function unregisterCinematicRoot(root) {
+  for (let index = cinematicStage.materials.length - 1; index >= 0; index -= 1) {
+    if (cinematicStage.materials[index].root === root) {
+      cinematicStage.materials.splice(index, 1);
+    }
+  }
+  for (let index = cinematicStage.fans.length - 1; index >= 0; index -= 1) {
+    if (cinematicStage.fans[index].root === root) {
+      cinematicStage.fans.splice(index, 1);
+    }
+  }
 }
 
 function slotPosition(slot, index = 0) {
@@ -544,6 +774,8 @@ function configureCaseSkeleton(root) {
 
 function disposeCaseMaterialCopies(root) {
   root.traverse((node) => {
+    node.userData.cinematicMaterials?.forEach((material) => material.dispose());
+    delete node.userData.cinematicMaterials;
     if (node.userData.ghostOutline || node.userData.caseOutline) {
       node.geometry.dispose();
       node.material.dispose();
@@ -566,10 +798,10 @@ async function setCase(variant = null, shouldRestoreFocus = true) {
     const pendingRequests = [...pendingPartRequests.entries()];
     const slots = new Set([
       ...Object.keys(manifest?.slots || {}),
-      ...Object.keys(slotLoadSeq)
+      ...Object.keys(slotRevisions)
     ]);
     slots.forEach((slot) => {
-      slotLoadSeq[slot] = (slotLoadSeq[slot] || 0) + 1;
+      slotRevisions[slot] = (slotRevisions[slot] || 0) + 1;
     });
     for (const slot of ghostSlots) {
       ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
@@ -585,7 +817,11 @@ async function setCase(variant = null, shouldRestoreFocus = true) {
       (child) => child.userData.slot && child.userData.slot !== 'case' &&
         !child.name.startsWith('ghost_')
     );
-    installedParts.forEach((part) => priorRoot.remove(part));
+    installedParts.forEach((part) => {
+      unregisterCinematicRoot(part);
+      priorRoot.remove(part);
+    });
+    unregisterCinematicRoot(priorRoot);
     nextRoot.rotation.copy(priorRoot.rotation);
     nextRoot.traverse((node) => {
       if (node.isMesh) {
@@ -610,6 +846,7 @@ async function setCase(variant = null, shouldRestoreFocus = true) {
     stageRoot.remove(priorRoot);
     caseRoot = nextRoot;
     stageRoot.add(caseRoot);
+    registerCinematicRoot(caseRoot, 'case');
     requestRender();
     installedParts.forEach((part) => {
       const slot = part.userData.slot;
@@ -716,9 +953,10 @@ function emitPartMounted(part, slot, path) {
   });
 }
 
-function mountPart(part, slot, path, revision = slotLoadSeq[slot]) {
+function mountPart(part, slot, path, revision = slotRevisions[slot]) {
   caseRoot.add(part);
-  if (part.parent !== caseRoot || revision !== slotLoadSeq[slot]) return;
+  if (part.parent !== caseRoot || revision !== slotRevisions[slot]) return;
+  registerCinematicRoot(part, slot);
   emitPartMounted(part, slot, path);
   confirmPartMounted(slot);
   requestRender();
@@ -733,7 +971,7 @@ function confirmPartMounted(slot) {
 }
 
 function finishPendingPartRequest(slot, request, revision) {
-  if (slotLoadSeq[slot] !== revision || pendingPartRequests.get(slot) !== request) return;
+  if (slotRevisions[slot] !== revision || pendingPartRequests.get(slot) !== request) return;
   pendingPartRequests.delete(slot);
   removePendingPartSlot(slot);
 }
@@ -747,6 +985,7 @@ function removeInstalledParts(slot) {
   names.forEach((name) => {
     const installed = caseRoot?.getObjectByName(name);
     if (installed) {
+      unregisterCinematicRoot(installed);
       installed.parent?.remove(installed);
       disposeOwnedPartMaterials(installed);
     }
@@ -754,8 +993,8 @@ function removeInstalledParts(slot) {
 }
 
 function clearSlot(slot, keepGhost = false, keepInstalled = false) {
-  const revision = (slotLoadSeq[slot] || 0) + 1;
-  slotLoadSeq[slot] = revision;
+  const revision = (slotRevisions[slot] || 0) + 1;
+  slotRevisions[slot] = revision;
   if (!keepGhost) {
     ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
     removeGhost(slot);
@@ -779,10 +1018,10 @@ async function loadSlotTemplate(slot, variant, revision) {
 
   try {
     const template = await loadAsset(requested.path);
-    if (slotLoadSeq[slot] !== revision) return null;
+    if (slotRevisions[slot] !== revision) return null;
     return { template, variant: requested.variant, path: requested.path };
   } catch (error) {
-    if (slotLoadSeq[slot] !== revision) return null;
+    if (slotRevisions[slot] !== revision) return null;
     const fallback = resolveVariant(slot, 'default');
     if (!fallback || fallback.path === requested.path) {
       emitPartError(slot, requested.path, error);
@@ -792,10 +1031,10 @@ async function loadSlotTemplate(slot, variant, revision) {
     emit('partFallback', { slot, variant: String(variant), path: fallback.path });
     try {
       const template = await loadAsset(fallback.path);
-      if (slotLoadSeq[slot] !== revision) return null;
+      if (slotRevisions[slot] !== revision) return null;
       return { template, variant: fallback.variant, path: fallback.path };
     } catch (fallbackError) {
-      if (slotLoadSeq[slot] === revision) {
+      if (slotRevisions[slot] === revision) {
         emitPartError(slot, fallback.path, fallbackError);
       }
       return null;
@@ -845,7 +1084,7 @@ async function setPart(slot, variant) {
   addPendingPartSlot(slot);
   ghostSlots.delete(slot);
   const loaded = await loadSlotTemplate(slot, variant, revision);
-  if (revision !== slotLoadSeq[slot]) return;
+  if (revision !== slotRevisions[slot]) return;
   if (!loaded) {
     finishPendingPartRequest(slot, request, revision);
     if (!caseRoot.getObjectByName(`part_${slot}`)) addRequiredGhost(slot);
@@ -933,12 +1172,12 @@ async function setRamVariants(variants) {
   const loaded = await Promise.all(
     selected.map((variant) => loadSlotTemplate('ram', variant, revision))
   );
-  if (revision !== slotLoadSeq.ram) return;
+  if (revision !== slotRevisions.ram) return;
   removePendingPartSlot('ram');
   if (pendingPartRequests.get('ram') === request) pendingPartRequests.delete('ram');
   let mountedCount = 0;
   loaded.forEach((entry, index) => {
-    if (!entry || revision !== slotLoadSeq.ram) return;
+    if (!entry || revision !== slotRevisions.ram) return;
     const anchorIndex = index === 0 ? 0 : 2;
     const position = slotPosition('ram', anchorIndex);
     if (!position) {
@@ -976,7 +1215,7 @@ async function setStorageVariants(variants) {
     .map((variant) => String(variant))
     .slice(0, 2);
   const revision = clearSlot('ssd', selected.length > 0);
-  slotLoadSeq.ssd_sata = revision;
+  slotRevisions.ssd_sata = revision;
   if (selected.length === 0) {
     pendingPartRequests.delete('ssd');
     removePendingPartSlot('ssd');
@@ -1004,13 +1243,13 @@ async function setStorageVariants(variants) {
       return entry ? { ...entry, mountSlot, isSata } : null;
     })
   );
-  if (revision !== slotLoadSeq.ssd) return;
+  if (revision !== slotRevisions.ssd) return;
   removePendingPartSlot('ssd');
   if (pendingPartRequests.get('ssd') === request) pendingPartRequests.delete('ssd');
   const mountIndices = new Map();
   let mountedCount = 0;
   loaded.forEach((entry, index) => {
-    if (!entry || revision !== slotLoadSeq.ssd) return;
+    if (!entry || revision !== slotRevisions.ssd) return;
     const anchorIndex = mountIndices.get(entry.mountSlot) || 0;
     mountIndices.set(entry.mountSlot, anchorIndex + 1);
     const sataAnchor = entry.isSata
@@ -1065,6 +1304,21 @@ function highlight(slot, color = 0x2ed18b) {
 
 function focus(preset = 'general') {
   lastFocusedSlot = preset || 'general';
+  cinematicStage.focusSlot = preset === 'general' ? null : normalizeSlot(preset);
+  const position = cinematicStage.focusSlot ? slotPosition(cinematicStage.focusSlot, 0) : null;
+  if (position && caseRoot) {
+    caseRoot.localToWorld(position);
+    cinematicStage.focusTarget.copy(position);
+  } else {
+    const target = manifest?.camara_presets?.[preset]?.target ||
+      manifest?.camara_presets?.general?.target || [0, 0.22, -0.02];
+    cinematicStage.focusTarget.set(target[0], target[1], target[2]);
+  }
+  cinematicStage.lightPositionTarget.set(
+    cinematicStage.focusTarget.x + 0.18,
+    cinematicStage.focusTarget.y + 0.22,
+    cinematicStage.focusTarget.z + 0.34
+  );
   const value = manifest?.camara_presets?.[preset] || manifest?.camara_presets?.general;
   if (!value) return;
   if (cameraTransition) activeAnimations.delete(cameraTransition);
@@ -1073,7 +1327,7 @@ function focus(preset = 'general') {
   const toTarget = new THREE.Vector3(...value.target);
   const toFromTarget = new THREE.Vector3(...value.pos).sub(toTarget);
   const to = toTarget.clone().add(toFromTarget.multiplyScalar(preset === 'general' ? 1.18 : 1.08));
-  const duration = reduceMotion ? 0 : 450;
+  const duration = reduceMotion ? 0 : 280;
   cameraTransition = animate(duration, (progress) => {
     camera.position.lerpVectors(from, to, progress);
     cameraTarget.lerpVectors(fromTarget, toTarget, progress);
@@ -1086,6 +1340,32 @@ function focus(preset = 'general') {
 
 function focusSlot(slotName) {
   focus(normalizeSlot(slotName));
+}
+
+function focusComponent(slotName) {
+  const slot = normalizeSlot(String(slotName || ''));
+  if (!caseRoot || (slot !== 'case' && !manifest?.slots?.[slot])) return false;
+  focus(slot);
+  requestRender();
+  return true;
+}
+
+function setBuildCompleteMode(enabled) {
+  const wasComplete = cinematicStage.buildComplete;
+  cinematicStage.buildComplete = Boolean(enabled);
+  finalShowcase = cinematicStage.buildComplete && !reduceMotion;
+  if (cinematicStage.buildComplete) {
+    setViewMode('free');
+    if (tableMesh) tableMesh.visible = true;
+    if (deskMesh) deskMesh.visible = false;
+    focus('general');
+  } else {
+    finalShowcase = false;
+    if (tableMesh) tableMesh.visible = false;
+    if (deskMesh) deskMesh.visible = false;
+    if (wasComplete) focus('general');
+  }
+  requestRender();
 }
 
 function syncOrbitFromCamera() {
@@ -1136,22 +1416,18 @@ function toggleViewMode() {
 
 function startFinalShowcase() {
   if (!caseRoot) return;
-  finalShowcase = !reduceMotion;
-  setViewMode('free');
-  if (tableMesh) tableMesh.visible = true;
-  if (deskMesh) deskMesh.visible = false;
-  focus('general');
-  requestRender();
+  setBuildCompleteMode(true);
 }
 
 function clearAssembly() {
   if (!caseRoot) return;
+  setBuildCompleteMode(false);
   const slots = new Set([
     ...Object.keys(manifest?.slots || {}),
-    ...Object.keys(slotLoadSeq)
+    ...Object.keys(slotRevisions)
   ]);
   slots.forEach((slot) => {
-    slotLoadSeq[slot] = (slotLoadSeq[slot] || 0) + 1;
+    slotRevisions[slot] = (slotRevisions[slot] || 0) + 1;
   });
   for (const slot of ghostSlots) {
     ghostRevisions.set(slot, (ghostRevisions.get(slot) || 0) + 1);
@@ -1160,6 +1436,7 @@ function clearAssembly() {
   ghostSlots.clear();
   for (const child of [...caseRoot.children]) {
     if (child.userData.slot) {
+      unregisterCinematicRoot(child);
       caseRoot.remove(child);
       disposeOwnedPartMaterials(child);
     }
@@ -1191,6 +1468,9 @@ async function syncState(state = {}) {
     highlight(null);
   }
   focus(state.focus || lastFocusedSlot);
+  if (typeof state.buildCompleteMode === 'boolean') {
+    setBuildCompleteMode(state.buildCompleteMode);
+  }
 }
 
 function nearestSlot(object) {
@@ -1334,6 +1614,7 @@ async function startAssembler() {
     if (modelClips.length > 0 && !reduceMotion) startModelMixer();
     caseRoot.name = 'gabinete';
     configureCaseSkeleton(caseRoot);
+    registerCinematicRoot(caseRoot, 'case');
     caseRoot.traverse((node) => {
       if (node.isMesh) {
         node.castShadow = true;
@@ -1513,16 +1794,18 @@ function stopModelMixer() {
 }
 
 window.TacnaStage = {
-  setPart: serial('setPart', setPart),
-  setRamVariants: serial('setRamVariants', setRamVariants),
+  setPart: concurrent('setPart', setPart),
+  setRamVariants: concurrent('setRamVariants', setRamVariants),
   confirmPartMounted,
-  setCase: serial('setCase', setCase),
-  setStorageVariants: serial('setStorageVariants', setStorageVariants),
+  setCase: concurrent('setCase', setCase),
+  setStorageVariants: concurrent('setStorageVariants', setStorageVariants),
   syncState: serial('syncState', syncState),
   setGhostSlots: serial('setGhostSlots', setGhostSlots),
   highlight: serial('highlight', highlight),
   focus,
   focusSlot,
+  focusComponent,
+  setBuildCompleteMode,
   toggleViewMode,
   startFinalShowcase,
   clear: serial('clear', clearAssembly),
@@ -1530,16 +1813,19 @@ window.TacnaStage = {
     reduceMotion = Boolean(value);
     if (value) {
       stopModelMixer();
-      for (const animation of [...activeAnimations]) {
+      finalShowcase = false;
+      for (const animation of activeAnimations) {
         animation.update(1);
         activeAnimations.delete(animation);
       }
     } else {
       startModelMixer();
+      finalShowcase = cinematicStage.buildComplete;
     }
     requestRender();
   },
   pause() {
+    if (pausedAt === null) pausedAt = performance.now();
     visible = false;
     if (animationFrame) cancelAnimationFrame(animationFrame);
     animationFrame = 0;
@@ -1547,6 +1833,13 @@ window.TacnaStage = {
     stopModelMixer();
   },
   resume() {
+    if (pausedAt !== null) {
+      const pausedDuration = performance.now() - pausedAt;
+      activeAnimations.forEach((animation) => {
+        animation.startedAt += pausedDuration;
+      });
+      pausedAt = null;
+    }
     visible = true;
     clock.start();
     if (!reduceMotion) startModelMixer();
@@ -1562,8 +1855,7 @@ try {
     powerPreference: 'high-performance'
   });
   renderer.setClearColor(0x000000, 0);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = false;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
