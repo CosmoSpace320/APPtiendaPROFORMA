@@ -43,8 +43,14 @@
     "cooler": {
       "anchor": "slot_cooler",
       "variants": {
-        "default": "parts/cooler_stock.glb",
-        "stock": "parts/cooler_stock.glb",
+        "default": {
+          "file": "parts/cooler_stock.glb",
+          "offset": [0, 0, 0.021]
+        },
+        "stock": {
+          "file": "parts/cooler_stock.glb",
+          "offset": [0, 0, 0.021]
+        },
         "torre": "parts/cooler_torre.glb",
         "tower": "parts/cooler_torre.glb",
         "liquida": {
@@ -79,9 +85,31 @@
             "gamer_vidrio": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0] },
             "gamer_vidrio_v2": { "scale": [0.84, 0.84, 0.84], "offset": [0, 0.01, 0] }
           }
+        },
+        "liquida_360": {
+          "file": "parts/cooler_liquida_360.glb",
+          "scale": [0.82, 0.82, 0.82],
+          "offset": [0.042, 0.051, 0.063],
+          "caseProfiles": {
+            "default": { "scale": [0.82, 0.82, 0.82], "offset": [0.042, 0.051, 0.063] },
+            "negro": { "scale": [0.82, 0.82, 0.82], "offset": [0.042, 0.051, 0.063] },
+            "gamer_vidrio": { "scale": [0.75, 0.82, 0.82], "offset": [0.042, 0.051, 0.063] },
+            "gamer_vidrio_v2": { "scale": [0.82, 0.82, 0.82], "offset": [0.042, 0.051, 0.063] }
+          }
+        },
+        "aio_360": {
+          "file": "parts/cooler_liquida_360.glb",
+          "scale": [0.82, 0.82, 0.82],
+          "offset": [0.042, 0.051, 0.063],
+          "caseProfiles": {
+            "default": { "scale": [0.82, 0.82, 0.82], "offset": [0.042, 0.051, 0.063] },
+            "negro": { "scale": [0.82, 0.82, 0.82], "offset": [0.042, 0.051, 0.063] },
+            "gamer_vidrio": { "scale": [0.75, 0.82, 0.82], "offset": [0.042, 0.051, 0.063] },
+            "gamer_vidrio_v2": { "scale": [0.82, 0.82, 0.82], "offset": [0.042, 0.051, 0.063] }
+          }
         }
       },
-      "notas_liquida": "origen del glb = slot_cooler; bomba sobre la CPU (+Z) + 2 mangueras + radiador 2x120 bajo el techo; nodos animables: pump, radiator/fan_1, radiator/fan_2 (girar en Y)"
+      "notas_liquida": "El AIO 240 y 360 tienen perfiles independientes; los AIO 360 usan offset y escala comunes a los cuatro gabinetes."
     },
     "gpu": {
       "anchor": "slot_gpu",
@@ -89,34 +117,34 @@
         "default": {
           "file": "parts/gpu.glb",
           "rotation": [0, 0, 0],
-          "offset": [-0.155, -0.032, 0],
+          "offset": [-0.155, -0.032, 0.056],
           "caseProfiles": {
-            "default": { "offset": [-0.155, -0.032, 0] },
-            "negro": { "offset": [-0.155, -0.032, 0] },
-            "gamer_vidrio": { "offset": [-0.042, -0.025, 0.0025], "scale": [0.75, 1, 1] },
-            "gamer_vidrio_v2": { "offset": [-0.155, -0.032, 0] }
+            "default": { "offset": [-0.155, -0.032, 0.056] },
+            "negro": { "offset": [-0.155, -0.032, 0.056] },
+            "gamer_vidrio": { "offset": [-0.042, -0.025, 0.058], "scale": [0.75, 1, 1] },
+            "gamer_vidrio_v2": { "offset": [-0.155, -0.032, 0.056] }
           }
         },
         "3fan": {
           "file": "parts/gpu.glb",
           "rotation": [0, 0, 0],
-          "offset": [-0.155, -0.032, 0],
+          "offset": [-0.155, -0.032, 0.056],
           "caseProfiles": {
-            "default": { "offset": [-0.155, -0.032, 0] },
-            "negro": { "offset": [-0.155, -0.032, 0] },
-            "gamer_vidrio": { "offset": [-0.042, -0.025, 0.0025], "scale": [0.75, 1, 1] },
-            "gamer_vidrio_v2": { "offset": [-0.155, -0.032, 0] }
+            "default": { "offset": [-0.155, -0.032, 0.056] },
+            "negro": { "offset": [-0.155, -0.032, 0.056] },
+            "gamer_vidrio": { "offset": [-0.042, -0.025, 0.058], "scale": [0.75, 1, 1] },
+            "gamer_vidrio_v2": { "offset": [-0.155, -0.032, 0.056] }
           }
         },
         "2fan": {
           "file": "parts/gpu_compacta.glb",
           "rotation": [0, 0, 0],
-          "offset": [-0.192, -0.032, 0.0045],
+          "offset": [-0.192, -0.032, 0.052],
           "caseProfiles": {
-            "default": { "offset": [-0.192, -0.032, 0.0045] },
-            "negro": { "offset": [-0.192, -0.032, 0.0045] },
-            "gamer_vidrio": { "offset": [-0.045, -0.025, 0.0075] },
-            "gamer_vidrio_v2": { "offset": [-0.192, -0.032, 0.0045] }
+            "default": { "offset": [-0.192, -0.032, 0.052] },
+            "negro": { "offset": [-0.192, -0.032, 0.052] },
+            "gamer_vidrio": { "offset": [-0.045, -0.025, 0.056] },
+            "gamer_vidrio_v2": { "offset": [-0.192, -0.032, 0.052] }
           }
         }
       }

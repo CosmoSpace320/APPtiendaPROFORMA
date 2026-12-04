@@ -467,7 +467,8 @@ function validateProfileBounds(manifest) {
               `fuera del gabinete con margen ${margin.toFixed(3)} m.`
             );
           }
-          if ((slot === 'cooler' && variant === 'liquida') || slot === 'cables') {
+          if ((slot === 'cooler' && (variant === 'liquida' || variant.endsWith('_360'))) ||
+              slot === 'cables') {
             const roofClearance = caseGltf.bounds.max[1] - max[1];
             const rearClearance = min[2] - caseGltf.bounds.min[2];
             console.log(
@@ -487,6 +488,9 @@ function validateModelVariantRules(rules) {
   const checks = [
     ['cooler', 'Cooler Master MasterLiquid 240L', 'liquida'],
     ['cooler', 'DeepCool LS520', 'liquida'],
+    ['cooler', 'DeepCool LS720', 'liquida_360'],
+    ['cooler', 'Cooler Master ML360', 'liquida_360'],
+    ['cooler', 'Corsair H150', 'liquida_360'],
     ['gpu', 'ASUS Dual RTX 4070', '2fan'],
     ['gpu', 'RX 7600 Gaming OC', '3fan'],
     ['gabinete', 'Antryx FX 650', 'gamer_vidrio']

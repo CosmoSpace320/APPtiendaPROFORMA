@@ -155,6 +155,8 @@ class BuildPcActivity : AppCompatActivity() {
         stageView.useTransparentBackground()
         stageView.onSceneReady = {
             retryStageButton.visibility = View.GONE
+            syncCoolerPreview()
+            renderCoolerStatus()
         }
         stageView.onFatalError = {
             updateStageLoadingBadge(false)
@@ -522,10 +524,11 @@ class BuildPcActivity : AppCompatActivity() {
             stageView.setCase(variantFor("case", product))
         }
         selectedProducts.forEach { (slot, product) ->
-            if (slot != "case" && slot != "ram" && slot != "ssd") {
+            if (slot != "case" && slot != "ram" && slot != "ssd" && slot != "cooler") {
                 stageView.setPart(slot, variantFor(slot, product))
             }
         }
+        syncCoolerPreview()
         selectedProducts["ram"]?.let { first ->
             val units = multiSelections["ram"].orEmpty().ifEmpty { listOf(first) }
             stageView.setRamVariants(units.map { variantFor("ram", it) })
@@ -575,6 +578,7 @@ class BuildPcActivity : AppCompatActivity() {
             else -> "Elige un componente disponible del catálogo."
         }
         hintText.text = stageHintText
+        renderCoolerStatus()
         selectProductButton.text = selected?.let { product ->
             val isUnavailable = matching.none { it.id == product.id }
             val note = if (isUnavailable && !showAllOptions) " · No compatible" else ""
@@ -750,6 +754,10 @@ class BuildPcActivity : AppCompatActivity() {
             }
             quantities.remove(step.slot)
             if (step.slot == "case") stageView.setCase(null)
+            else if (step.slot == "cpu") {
+                stageView.setPart("cpu", null)
+                syncCoolerPreview()
+            } else if (step.slot == "cooler") syncCoolerPreview()
             else if (step.slot != "ram" && step.slot != "ssd") {
                 stageView.setPart(step.slot, null)
             }
@@ -765,6 +773,10 @@ class BuildPcActivity : AppCompatActivity() {
             } else {
                 quantities[step.slot] = 1
                 if (step.slot == "case") stageView.setCase(variantFor("case", product))
+                else if (step.slot == "cpu") {
+                    stageView.setPart("cpu", variantFor("cpu", product))
+                    syncCoolerPreview()
+                } else if (step.slot == "cooler") syncCoolerPreview()
                 else stageView.setPart(step.slot, variantFor(step.slot, product))
             }
             stageView.highlight(step.slot)
@@ -780,6 +792,34 @@ class BuildPcActivity : AppCompatActivity() {
         renderStage()
         renderCompatibility()
         renderStorageModelWarning()
+    }
+
+    private fun syncCoolerPreview() {
+        val explicitCooler = selectedProducts["cooler"]
+        if (explicitCooler != null) {
+            stageView.setPart("cooler", variantFor("cooler", explicitCooler))
+            return
+        }
+        val cpu = selectedProducts["cpu"]
+        val variant = when {
+            cpu == null -> null
+            PcCompatibilityBrain.isOemProcessor(cpu) -> null
+            else -> "stock"
+        }
+        stageView.setPart("cooler", variant)
+    }
+
+    private fun renderCoolerStatus() {
+        if (stages.getOrNull(currentStage)?.slot != "cooler" ||
+            selectedProducts["cooler"] != null
+        ) return
+        val cpu = selectedProducts["cpu"] ?: return
+        stageHintText = if (PcCompatibilityBrain.isOemProcessor(cpu)) {
+            "El procesador seleccionado es versión OEM y requiere agregar un cooler compatible."
+        } else {
+            "Se está usando el cooler de stock incluido con el procesador."
+        }
+        hintText.text = stageHintText
     }
 
     private fun applySecondSelection(product: Product) {
@@ -847,13 +887,19 @@ class BuildPcActivity : AppCompatActivity() {
         }
         if (slot == "cooler") {
             val resolved = PcCompatibilityBrain.modelVariant("cooler", product)?.first
-            val isLiquid = resolved == "liquida" || resolved == "liquid" || resolved == "aio" ||
+            val isLiquid360 = Regex(
+                "(?<![0-9])360(?![0-9])|(?<![a-z0-9])(?:ls\\s*720|h\\s*150)(?![a-z0-9])"
+            ).containsMatchIn(name)
+            val isLiquid = resolved in setOf(
+                "liquida", "liquid", "aio", "liquida_360", "aio_360"
+            ) || isLiquid360 ||
                 Regex("(?<![a-z0-9])(?:aio|liquid[ao]?|master\\s*liquid|core\\s*liquid|water(?:\\s*cool(?:er|ing)?)?|kraken|triton|castle|ls\\s*(?:520|720)|le\\s*520|lt\\s*520|ml\\s*240|ml\\s*360|h\\s*(?:100|150)|240\\s*mm|360\\s*mm)(?![a-z0-9])")
                     .containsMatchIn(name)
             val isTower = resolved == "torre" || resolved == "tower" ||
                 Regex("(?<![a-z0-9])(?:torre|tower|heat\\s*pipes?|heatpipes?|hyper\\s*212|ak\\s*\\d{3}|assassin|dark\\s*rock|nh-[a-z]\\d{1,2}|peerless|phantom\\s*spirit|fera)")
                     .containsMatchIn(name)
             return when {
+                isLiquid && isLiquid360 -> "liquida_360"
                 isLiquid -> "liquida"
                 isTower -> "torre"
                 else -> "stock"

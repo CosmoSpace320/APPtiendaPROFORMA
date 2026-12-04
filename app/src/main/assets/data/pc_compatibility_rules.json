@@ -2557,6 +2557,11 @@
     ],
     "cooler": [
       {
+        "variante": "liquida_360",
+        "archivo": "parts/cooler_liquida_360.glb",
+        "patron": "(?<![0-9])360(?![0-9])|(?<![a-z0-9])(?:ls\\s*720|h\\s*150)(?![a-z0-9])"
+      },
+      {
         "variante": "liquida",
         "archivo": "parts/cooler_liquida.glb",
         "patron": "(?<![a-z0-9])(?:aio|liquid[ao]?|master\\s*liquid|core\\s*liquid|water(?:\\s*cool(?:er|ing)?)?|refrigeracion\\s*liquida|kraken|triton|castle|ls\\s*520|le\\s*520|lt\\s*520|ml\\s*240|ml\\s*360|h\\s*\\d{2,3}i?|240\\s*mm|360\\s*mm)(?![a-z0-9])"

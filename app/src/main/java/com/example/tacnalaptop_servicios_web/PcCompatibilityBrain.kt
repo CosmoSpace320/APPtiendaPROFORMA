@@ -111,6 +111,26 @@ object PcCompatibilityBrain {
         return isCoolerProduct(identity)
     }
 
+    fun isOemProcessor(cpu: Product?): Boolean {
+        if (cpu == null) return false
+        val text = cpu.searchText()
+        if (text.matchesAny(
+                "(?<![a-z0-9])(?:oem|tray)(?![a-z0-9])",
+                "\\bsin\\s*(?:cooler|disipador)\\b",
+                "\\bno\\s*(?:incluye|incluido)\\s*(?:cooler|disipador)\\b"
+            )
+        ) return true
+
+        val coolerRules = rules?.optJSONObject("cooling_tiers")
+            ?.optJSONObject("cooler_incluido")
+            ?.optJSONArray("no_incluye")
+            ?: return false
+        return (0 until coolerRules.length()).any { index ->
+            val pattern = coolerRules.optJSONObject(index)?.optString("patron").orEmpty()
+            pattern.isNotBlank() && Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(text)
+        }
+    }
+
     private fun isCoolerProduct(name: String): Boolean {
         val withoutBrandName = name.replace(Regex("\\bcooler\\s+master\\b"), " ")
         return withoutBrandName.matchesAny(
@@ -350,6 +370,13 @@ object PcCompatibilityBrain {
         val cpu = selected["cpu"]
         val board = selected["placa"]
         val memory = selected["ram"]
+        if (cpu != null && isOemProcessor(cpu) && selected["cooler"] == null) {
+            result += Advice(
+                Severity.REQUIRED,
+                "El procesador ${cpu.nombre} es versión OEM y requiere agregar un cooler compatible.",
+                "cooler"
+            )
+        }
         if (!compatible(cpu, board)) {
             result += Advice(Severity.REQUIRED, "El socket del procesador no coincide con la placa madre.", "cpu")
         }
