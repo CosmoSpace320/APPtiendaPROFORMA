@@ -14,6 +14,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.doOnPreDraw
 import com.example.tacnalaptop_servicios_web.ui.applySplashSystemBars
+import com.example.tacnalaptop_servicios_web.ui.components.LiquidNavigator
 import com.example.tacnalaptop_servicios_web.ui.motion.LiquidWaveView
 import com.example.tacnalaptop_servicios_web.ui.motion.Motion
 import com.example.tacnalaptop_servicios_web.ui.motion.animationsEnabled
@@ -107,13 +108,24 @@ class SplashActivity : AppCompatActivity() {
         } else {
             ProductActivity::class.java
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
-        }
-        startActivity(Intent(this, destination))
-        finish()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            disableLegacyTransition()
+        if (destination == ProductActivity::class.java) {
+            LiquidNavigator.navigate(
+                this,
+                Intent(this, destination),
+                getString(R.string.liquid_loading_catalog),
+                minDurationMs = 1_400L,
+                waitForManualReady = true,
+                finishSource = true
+            )
+        } else {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+            }
+            startActivity(Intent(this, destination))
+            finish()
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                disableLegacyTransition()
+            }
         }
     }
 

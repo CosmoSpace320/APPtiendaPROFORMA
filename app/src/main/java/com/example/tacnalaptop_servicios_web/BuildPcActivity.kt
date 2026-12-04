@@ -32,6 +32,7 @@ import com.android.volley.toolbox.JsonArrayRequest
 import com.android.volley.toolbox.JsonObjectRequest
 import com.android.volley.toolbox.Volley
 import com.example.tacnalaptop_servicios_web.ui.applyBrandSystemBars
+import com.example.tacnalaptop_servicios_web.ui.components.LiquidLoadingOverlay
 import com.example.tacnalaptop_servicios_web.ui.motion.Haptic
 import com.example.tacnalaptop_servicios_web.ui.motion.Motion
 import com.example.tacnalaptop_servicios_web.ui.motion.animationsEnabled
@@ -95,6 +96,9 @@ class BuildPcActivity : AppCompatActivity() {
     private lateinit var retryStageButton: MaterialButton
     private lateinit var loadingBadge: View
     private lateinit var loadingProgress: View
+    private var liquidOverlay: LiquidLoadingOverlay? = null
+    private var liquidStageReady = false
+    private var liquidProductsReady = false
     private var currentStage = 0
     private var currentTotal = 0.0
     private var lastNavClickElapsedMs = 0L
@@ -123,6 +127,12 @@ class BuildPcActivity : AppCompatActivity() {
         }
         PcCompatibilityBrain.initialize(applicationContext)
         setContentView(R.layout.activity_build_pc)
+        liquidOverlay = LiquidLoadingOverlay.attachToEnteringActivity(
+            this,
+            getString(R.string.liquid_loading_build_pc),
+            minDurationMs = 2_500L,
+            autoDismiss = false
+        )
         installAmbientGlassBackdrop()
         applyBrandSystemBars()
         queue = Volley.newRequestQueue(applicationContext)
@@ -134,6 +144,7 @@ class BuildPcActivity : AppCompatActivity() {
             ?.mapNotNull { it as? Product }
             .orEmpty()
             .filter { it.activo == 1 }
+        liquidProductsReady = products.isNotEmpty()
         log5600gClassification(products)
 
         caseSelector = findViewById(R.id.spBuildQuickCase)
@@ -168,14 +179,18 @@ class BuildPcActivity : AppCompatActivity() {
         stageView.onLoadingStateChanged = ::updateStageLoadingBadge
         stageView.useTransparentBackground()
         stageView.onSceneReady = {
+            liquidStageReady = true
             retryStageButton.visibility = View.GONE
             syncCoolerPreview()
             renderCoolerStatus()
+            markLiquidContentReadyIfReady()
         }
         stageView.onFatalError = {
+            liquidStageReady = true
             updateStageLoadingBadge(false)
             retryStageButton.visibility = View.VISIBLE
             hintText.text = "No se pudo cargar el visor 3D. Puedes reintentarlo."
+            markLiquidContentReadyIfReady()
         }
         stageView.onStageTap = ::toggleControlsPanel
         stageView.configureAssembler()
@@ -405,7 +420,7 @@ class BuildPcActivity : AppCompatActivity() {
         header.addView(TextView(this).apply {
             text = "Log 3D"
             textSize = 13f
-            setTextColor(getColor(R.color.text_primary))
+            setTextColor(Color.parseColor("#F8FAFC"))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(MaterialButton(this).apply {
@@ -440,9 +455,9 @@ class BuildPcActivity : AppCompatActivity() {
             overScrollMode = View.OVER_SCROLL_NEVER
         }
         val lines = TextView(this).apply {
-            textSize = 10f
+            textSize = 11f
             typeface = android.graphics.Typeface.MONOSPACE
-            setTextColor(getColor(R.color.text_primary))
+            setTextColor(Color.parseColor("#F8FAFC"))
             setPadding(4.dp.toInt(), 2.dp.toInt(), 4.dp.toInt(), 2.dp.toInt())
         }
         scroll.addView(lines)
@@ -575,17 +590,27 @@ class BuildPcActivity : AppCompatActivity() {
             null,
             { response ->
                 products = parseProducts(response).filter { it.activo == 1 }
+                liquidProductsReady = true
                 log5600gClassification(products)
                 renderStage()
                 if (products.isEmpty()) {
                     hintText.text = "El catálogo no tiene productos activos para armar una PC."
                 }
+                markLiquidContentReadyIfReady()
             },
             { error ->
+                liquidProductsReady = true
                 hintText.text = ApiErrorParser.message(error)
+                markLiquidContentReadyIfReady()
             }
         )
         queue.add(request)
+    }
+
+    private fun markLiquidContentReadyIfReady() {
+        if (liquidStageReady && liquidProductsReady) {
+            liquidOverlay?.markContentReady()
+        }
     }
 
     private fun renderStage() {

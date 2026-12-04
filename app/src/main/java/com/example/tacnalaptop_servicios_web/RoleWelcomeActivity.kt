@@ -8,6 +8,8 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.doOnPreDraw
 import com.example.tacnalaptop_servicios_web.ui.applyBrandSystemBars
+import com.example.tacnalaptop_servicios_web.ui.components.LiquidLoadingOverlay
+import com.example.tacnalaptop_servicios_web.ui.components.LiquidNavigator
 import com.example.tacnalaptop_servicios_web.ui.motion.Haptic
 import com.example.tacnalaptop_servicios_web.ui.motion.LiquidWaveView
 import com.example.tacnalaptop_servicios_web.ui.motion.enter
@@ -32,6 +34,11 @@ class RoleWelcomeActivity : AppCompatActivity() {
         }
 
         setContentView(R.layout.activity_role_welcome)
+        LiquidLoadingOverlay.attachToEnteringActivity(
+            this,
+            getString(R.string.liquid_loading_login),
+            minDurationMs = 1_500L
+        )
         installAmbientGlassBackdrop()
         applyBrandSystemBars()
         findViewById<LiquidWaveView>(R.id.roleWelcomeLiquidWave).showBottomStrip()
@@ -80,13 +87,27 @@ class RoleWelcomeActivity : AppCompatActivity() {
 
         continueButton.setOnClickListener {
             continueButton.haptic(Haptic.LIGHT)
-            val destination = if (isAdmin) AdminPanelActivity::class.java else ProductActivity::class.java
-            startActivity(
-                Intent(this, destination).addFlags(
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                )
+            val destination = if (isAdmin) {
+                AdminPanelActivity::class.java
+            } else {
+                ProductActivity::class.java
+            }
+            val intent = Intent(this, destination).addFlags(
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             )
-            finish()
+            if (isAdmin) {
+                startActivity(intent)
+                finish()
+            } else {
+                LiquidNavigator.navigate(
+                    this,
+                    intent,
+                    getString(R.string.liquid_loading_catalog),
+                    minDurationMs = 1_400L,
+                    waitForManualReady = true,
+                    finishSource = true
+                )
+            }
         }
     }
 

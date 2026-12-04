@@ -73,4 +73,7 @@
     <string name="stage_ram_title">RAM DDR5 RGB</string>
     <string name="stage_ram_spec">DDR5 · RGB</string>
     <string name="notifications">Notificaciones</string>
+    <string name="liquid_loading_login">Iniciando sesión...</string>
+    <string name="liquid_loading_catalog">Cargando catálogo...</string>
+    <string name="liquid_loading_build_pc">Preparando cabina 3D...</string>
 </resources>

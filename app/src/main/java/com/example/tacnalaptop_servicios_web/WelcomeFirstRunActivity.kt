@@ -6,6 +6,7 @@ import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.doOnPreDraw
 import com.example.tacnalaptop_servicios_web.ui.applyBrandSystemBars
+import com.example.tacnalaptop_servicios_web.ui.components.LiquidNavigator
 import com.example.tacnalaptop_servicios_web.ui.motion.Haptic
 import com.example.tacnalaptop_servicios_web.ui.motion.LiquidWaveView
 import com.example.tacnalaptop_servicios_web.ui.motion.haptic
@@ -45,8 +46,14 @@ class WelcomeFirstRunActivity : AppCompatActivity() {
         exploreButton.setOnClickListener {
             exploreButton.haptic(Haptic.LIGHT)
             SessionManager(this).completeFirstRun()
-            startActivity(Intent(this, ProductActivity::class.java))
-            finish()
+            LiquidNavigator.navigate(
+                this,
+                Intent(this, ProductActivity::class.java),
+                getString(R.string.liquid_loading_catalog),
+                minDurationMs = 1_400L,
+                waitForManualReady = true,
+                finishSource = true
+            )
         }
     }
     override fun onResume() {

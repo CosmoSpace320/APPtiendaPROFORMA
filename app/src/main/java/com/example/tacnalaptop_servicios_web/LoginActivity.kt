@@ -8,6 +8,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.example.tacnalaptop_servicios_web.ui.applyBrandSystemBars
+import com.example.tacnalaptop_servicios_web.ui.components.LiquidNavigator
 import com.example.tacnalaptop_servicios_web.ui.motion.Haptic
 import com.example.tacnalaptop_servicios_web.ui.motion.LiquidWaveView
 import com.example.tacnalaptop_servicios_web.ui.motion.haptic
@@ -139,8 +140,13 @@ class LoginActivity : AppCompatActivity() {
                         loginButton.haptic(Haptic.SUCCESS)
                         Toast.makeText(this, "Sesión iniciada", Toast.LENGTH_SHORT).show()
                         setResult(RESULT_OK)
-                        startActivity(Intent(this, RoleWelcomeActivity::class.java))
-                        finish()
+                        LiquidNavigator.navigate(
+                            this,
+                            Intent(this, RoleWelcomeActivity::class.java),
+                            getString(R.string.liquid_loading_login),
+                            minDurationMs = 1_500L,
+                            finishSource = true
+                        )
                     }
                 }
             },

@@ -360,7 +360,8 @@ class PcStageView @JvmOverloads constructor(
         viewer.visibility = View.VISIBLE
         val reduceMotion = if (context.animationsEnabled()) "0" else "1"
         val diagnostics = if (BuildConfig.DEBUG) "&diagnostics=1" else ""
-        viewer.loadUrl("$STAGE_URL?$query&reduceMotion=$reduceMotion$diagnostics")
+        val debug = if (BuildConfig.DEBUG) "&debug=1" else ""
+        viewer.loadUrl("$STAGE_URL?$query&reduceMotion=$reduceMotion$diagnostics$debug")
     }
 
     @SuppressLint("SetJavaScriptEnabled")

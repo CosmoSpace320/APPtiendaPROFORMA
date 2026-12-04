@@ -7,6 +7,7 @@ const params = new URLSearchParams(location.search);
 const assetRoot = new URL('../', location.href).href;
 let reduceMotion = params.get('reduceMotion') === '1';
 const diagnosticsEnabled = params.get('diagnostics') === '1';
+const debugEnabled = params.get('debug') === '1';
 const mode = params.get('mode') || 'single';
 const singleModel = params.get('model');
 const rotationSpeed = Number(params.get('rotationSpeed') || '0') * Math.PI / 180;
@@ -33,6 +34,9 @@ let stageRoot;
 let tableMesh;
 let deskMesh;
 let caseRoot;
+let debugCaseHelper = null;
+let debugBadge = null;
+const debugPartHelpers = new Map();
 let manifest;
 let anchorConfig;
 let selectedSlot = null;
@@ -307,6 +311,10 @@ function renderFrame(now) {
     const raw = Math.min((now - animation.startedAt) / animation.duration, 1);
     animation.update(easeOut(raw));
     if (raw === 1) activeAnimations.delete(animation);
+  }
+  if (debugEnabled) {
+    updateDebugHelpers();
+    updateDebugBadge();
   }
   renderer.render(scene, camera);
   if (fullShowcaseMode) emitShowcasePins();
@@ -793,6 +801,71 @@ function configureCaseSkeleton(root) {
   caseOutlines.forEach(({ node, edges }) => node.add(edges));
 }
 
+function updateDebugHelpers() {
+  if (!debugEnabled || !scene || !caseRoot) return;
+  if (!debugCaseHelper) {
+    debugCaseHelper = new THREE.Box3Helper(new THREE.Box3(), 0x38bdf8);
+    scene.add(debugCaseHelper);
+  }
+  const caseBounds = new THREE.Box3();
+  caseRoot.traverse((node) => {
+    if (!node.isMesh || nearestSlot(node)) return;
+    node.updateWorldMatrix(true, false);
+    caseBounds.expandByObject(node);
+  });
+  debugCaseHelper.box.copy(caseBounds);
+  debugCaseHelper.updateMatrixWorld(true);
+
+  const visibleHelpers = new Set();
+  caseRoot.children.forEach((part) => {
+    if (!part.userData.slot || part.name.startsWith('ghost_')) return;
+    visibleHelpers.add(part.uuid);
+    let helper = debugPartHelpers.get(part.uuid);
+    if (!helper) {
+      helper = new THREE.Box3Helper(new THREE.Box3(), 0x2ed18b);
+      debugPartHelpers.set(part.uuid, helper);
+      scene.add(helper);
+    }
+    part.updateWorldMatrix(true, true);
+    helper.box.setFromObject(part);
+    helper.updateMatrixWorld(true);
+  });
+  for (const [uuid, helper] of debugPartHelpers) {
+    if (visibleHelpers.has(uuid)) continue;
+    helper.parent?.remove(helper);
+    helper.geometry.dispose();
+    helper.material.dispose();
+    debugPartHelpers.delete(uuid);
+  }
+
+  if (!debugBadge) {
+    debugBadge = document.createElement('div');
+    debugBadge.setAttribute('aria-label', 'Telemetría de cámara 3D');
+    Object.assign(debugBadge.style, {
+      position: 'fixed',
+      left: '10px',
+      bottom: '10px',
+      zIndex: '20',
+      padding: '6px 8px',
+      border: '1px solid rgba(148, 163, 184, 0.55)',
+      borderRadius: '6px',
+      background: 'rgba(11, 17, 32, 0.88)',
+      color: '#F8FAFC',
+      font: '11px/1.4 monospace',
+      pointerEvents: 'none',
+      whiteSpace: 'pre'
+    });
+    document.body.appendChild(debugBadge);
+  }
+}
+
+function updateDebugBadge() {
+  if (!debugEnabled || !debugBadge || !camera) return;
+  const format = (vector) => vector.toArray().map((value) => value.toFixed(3)).join(', ');
+  debugBadge.textContent =
+    `cam.pos [${format(camera.position)}]\ncam.target [${format(cameraTarget)}]`;
+}
+
 function disposeCaseMaterialCopies(root) {
   root.traverse((node) => {
     node.userData.cinematicMaterials?.forEach((material) => material.dispose());
@@ -868,6 +941,7 @@ async function setCase(variant = null, shouldRestoreFocus = true) {
     caseRoot = nextRoot;
     stageRoot.add(caseRoot);
     registerCinematicRoot(caseRoot, 'case');
+    if (debugEnabled) updateDebugHelpers();
     requestRender();
     installedParts.forEach((part) => {
       const slot = part.userData.slot;
@@ -978,6 +1052,7 @@ function mountPart(part, slot, path, revision = slotRevisions[slot]) {
   caseRoot.add(part);
   if (part.parent !== caseRoot || revision !== slotRevisions[slot]) return;
   registerCinematicRoot(part, slot);
+  if (debugEnabled) updateDebugHelpers();
   emitPartMounted(part, slot, path);
   confirmPartMounted(slot);
   requestRender();
@@ -1820,6 +1895,7 @@ async function startAssembler() {
       }
     });
     stageRoot.add(caseRoot);
+    if (debugEnabled) updateDebugHelpers();
     forceRenderFrames();
     if (deskMesh) deskMesh.visible = false;
     syncOrbitFromCamera();

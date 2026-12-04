@@ -17,6 +17,7 @@ import com.android.volley.toolbox.ImageLoader
 import com.android.volley.toolbox.JsonObjectRequest
 import com.android.volley.toolbox.Volley
 import com.example.tacnalaptop_servicios_web.ui.applyBrandSystemBars
+import com.example.tacnalaptop_servicios_web.ui.components.LiquidNavigator
 import com.example.tacnalaptop_servicios_web.ui.motion.pressScale
 import com.example.tacnalaptop_servicios_web.ui.showcase.installAmbientGlassBackdrop
 import org.json.JSONObject
@@ -99,7 +100,15 @@ class UserPanelActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.btnUserBuildPc).apply {
             pressScale()
-            setOnClickListener { startActivity(Intent(this@UserPanelActivity, BuildPcActivity::class.java)) }
+            setOnClickListener {
+                LiquidNavigator.navigate(
+                    this@UserPanelActivity,
+                    Intent(this@UserPanelActivity, BuildPcActivity::class.java),
+                    getString(R.string.liquid_loading_build_pc),
+                    minDurationMs = 2_500L,
+                    waitForManualReady = true
+                )
+            }
         }
         findViewById<View>(R.id.btnUserLogout).apply {
             pressScale()

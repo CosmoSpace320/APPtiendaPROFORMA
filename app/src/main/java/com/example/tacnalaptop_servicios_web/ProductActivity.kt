@@ -42,6 +42,8 @@ import com.android.volley.toolbox.JsonObjectRequest
 import com.android.volley.toolbox.StringRequest
 import com.android.volley.toolbox.Volley
 import com.example.tacnalaptop_servicios_web.ui.motion.LiquidWaveView
+import com.example.tacnalaptop_servicios_web.ui.components.LiquidLoadingOverlay
+import com.example.tacnalaptop_servicios_web.ui.components.LiquidNavigator
 import com.example.tacnalaptop_servicios_web.ui.motion.attachBottomWaveOverscroll
 import com.example.tacnalaptop_servicios_web.ui.motion.animateFirstItems
 import com.example.tacnalaptop_servicios_web.ui.motion.dp
@@ -88,6 +90,7 @@ class ProductActivity : AppCompatActivity() {
     private lateinit var catalogPageLabel: TextView
     private lateinit var catalogPagination: View
     private lateinit var catalogHero: ImageView
+    private var liquidOverlay: LiquidLoadingOverlay? = null
     private var networkMonitor: NetworkMonitor? = null
     private val categories = mutableListOf<Category>()
     private var selectedCategory: Category? = null
@@ -119,6 +122,12 @@ class ProductActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_product)
+        liquidOverlay = LiquidLoadingOverlay.attachToEnteringActivity(
+            this,
+            getString(R.string.liquid_loading_catalog),
+            minDurationMs = 1_400L,
+            autoDismiss = false
+        )
         installAmbientGlassBackdrop()
         val catalogToolbar = findViewById<View>(R.id.catalogToolbar)
         ViewCompat.setOnApplyWindowInsetsListener(catalogToolbar) { view, insets ->
@@ -551,7 +560,13 @@ class ProductActivity : AppCompatActivity() {
         intent.putExtra(BuildPcActivity.EXTRA_PRODUCTS, ArrayList(products))
         menuController.closeImmediate()
         refreshCountsOnResume = true
-        startActivity(intent)
+        LiquidNavigator.navigate(
+            this,
+            intent,
+            getString(R.string.liquid_loading_build_pc),
+            minDurationMs = 2_500L,
+            waitForManualReady = true
+        )
     }
 
     private fun launchFromMenu(intent: Intent) {
@@ -583,6 +598,7 @@ class ProductActivity : AppCompatActivity() {
                 if (!categoriesRequestFailed) catalogErrorMessage = null
                 val loadedProducts = parseProducts(response)
                 showProducts(loadedProducts)
+                liquidOverlay?.markContentReady()
                 updateRetryButton()
                 status.text = if (categoriesRequestFailed && catalogErrorMessage != null) {
                     catalogErrorMessage
@@ -603,6 +619,7 @@ class ProductActivity : AppCompatActivity() {
                 updateEmptyMessage()
                 updateRetryButton()
                 updateEmptyMessage()
+                liquidOverlay?.markContentReady()
             }
         ) {}
         request.retryPolicy = DefaultRetryPolicy(
